@@ -106,16 +106,17 @@ func _ready() -> void:
 	create_tween().tween_property(_fade, "color:a", 0.0, 2.2).set_trans(Tween.TRANS_SINE)
 
 	UISound.start_menu_music(get_tree())
-	_main_buttons()
+	var page := "deathmatch" if Game.pick_duel_street else "main"
+	Game.pick_duel_street = false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--page="):
+			page = a.trim_prefix("--page=")
+	var pages := {"settings": _settings, "replay": _replay_list, "credits": _credits, "deathmatch": _deathmatch}
+	pages.get(page, _main_buttons).call()
 	if GraphicsCheck.should_run():
 		var check := GraphicsCheck.new()
 		check.decided.connect(_on_graphics_checked)
 		add_child(check)
-	for a in OS.get_cmdline_user_args():   # testing: --page=settings|replay|credits opens that page
-		if a.begins_with("--page="):
-			var open := {"settings": _settings, "replay": _replay_list, "credits": _credits}
-			if open.has(a.substr(7)):
-				open[a.substr(7)].call()
 
 
 # --- layout -----------------------------------------------------------------------------------
@@ -278,11 +279,9 @@ func _btn(text: String, cb: Callable, variation: StringName = &"", sound: String
 ## still too tall the title shrinks further.
 func _fit_page() -> void:
 	var title_h := _title_box.get_combined_minimum_size().y
-	var y := MAIN_Y
-	var title_scale := 1.0
-	if _page_name != "main":
-		y = minf(SUB_Y, _page_limit() - _page.get_combined_minimum_size().y)
-		title_scale = clampf((y - TITLE_GAP - TITLE_Y) / title_h, 0.0, SUB_TITLE_SCALE)
+	var main := _page_name == "main"
+	var y := minf(MAIN_Y if main else SUB_Y, _page_limit() - _page.get_combined_minimum_size().y)
+	var title_scale := clampf((y - TITLE_GAP - TITLE_Y) / title_h, 0.0, 1.0 if main else SUB_TITLE_SCALE)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_title_box, "scale", Vector2.ONE * title_scale, 0.35)
 	tw.tween_property(_page, "position:y", y, 0.35)
@@ -320,6 +319,7 @@ func _main_buttons() -> void:
 		first = _slots()
 	if Game.map_order().any(func(id: String) -> bool: return Game.replay_run(id) != null):
 		_btn("Replay a street", _replay_list)
+	_btn("Local deathmatch", _deathmatch)
 	_btn("Settings", _settings)
 	_btn("Credits", _credits)
 	var quit := _btn("Quit", func() -> void: get_tree().quit(), &"", &"ui_back")
@@ -405,6 +405,50 @@ func _leave(cb: Callable, stop_music: bool) -> void:
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 0.45)
 	tw.tween_callback(cb)
+
+
+func _deathmatch() -> void:
+	_clear("deathmatch")
+	_page.add_child(UIStyle.label("LOCAL DEATHMATCH   /   PICK A STREET", &"HeaderSmall", 0, UIStyle.AMBER))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 36)
+	_page.add_child(row)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
+	row.add_child(grid)
+	var pick := Game.current_level if Game.nodes.has(Game.current_level) else Game.start_node
+	var streets := Game.map_order().filter(func(id: String) -> bool: return not Game.is_soon(id))
+	streets.sort_custom(func(a: String, b: String) -> bool: return Game.street_number(a) < Game.street_number(b))
+	for id: String in streets:
+		var b := _btn(Game.nodes[id]["name"], _leave.bind(Game.play_deathmatch.bind(id), true), &"RowButton", &"ui_confirm", grid)
+		b.custom_minimum_size = Vector2(320, 64)
+		if id == pick:
+			b.grab_focus.call_deferred()
+	_btn("Back", _main_buttons, &"SmallButton", &"ui_back", grid).custom_minimum_size = Vector2(320, 64)
+
+	var card := PanelContainer.new()
+	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(card)
+	var guide := VBoxContainer.new()
+	guide.add_theme_constant_override("separation", 12)
+	card.add_child(guide)
+	guide.add_child(UIStyle.label("FIRST TO 100% WET LOSES", &"HeaderSmall"))
+	guide.add_child(UIStyle.label("Dodge the rain and soak your friend.\nOpen your umbrella in the rain to refill.", &"BodyLabel", 24))
+	guide.add_child(HSeparator.new())
+	var keys := GridContainer.new()
+	keys.columns = 4
+	keys.add_theme_constant_override("h_separation", 32)
+	keys.add_theme_constant_override("v_separation", 8)
+	guide.add_child(keys)
+	for line: Array in [["", "GAMEPAD", "P1", "P2"], ["Walk", "Left stick", "A / D", "← / →"],
+			["Aim / tilt", "Right stick", "Q / E", "J / L"], ["Umbrella", "RT", "Space", "I"],
+			["Hurry", "LT", "Shift", "K"], ["Fire", "RB", "F", "O"]]:
+		for col in line.size():
+			var color: Color = [UIStyle.CREAM, UIStyle.CREAM, UIStyle.RAIN, UIStyle.AMBER][col]
+			keys.add_child(UIStyle.label(line[col], &"BodyLabel", 24, color))
+	_animate_page()
 
 
 func _replay_list() -> void:

@@ -8,8 +8,8 @@ const DIR := "res://assets/audio/"
 var level: Node
 var _loops := {}
 var _sfx_pool: Array[AudioStreamPlayer] = []
-var _prev_open := 0.0
-var _open_dir := 0
+var _prev_open := [0.0, 0.0]
+var _open_dir := [0, 0]
 var _music_filter: AudioEffectLowPassFilter
 var _rain_filter: AudioEffectLowPassFilter
 var _cache := {}
@@ -41,22 +41,29 @@ func _ready() -> void:
 			p3.position = Vector3(g, 1.2, 1.6)
 			p3.autoplay = true
 			level.world.add_child(p3)
-	var pl: Player = level.player
+	_listen(level.player)
+	if level.player2:
+		_listen(level.player2)
+	for ph in level.phones:
+		_add_phone(float(ph["x"]))
+	for car in level.cars:
+		car.approaching.connect(func() -> void: _play_3d("car_pass", car, 4.0))
+		car.splashed_puddle.connect(func(at: Vector3) -> void: _play_3d_at("car_splash", at, 2.0))
+
+
+func _listen(pl: Player) -> void:
 	pl.footstep.connect(func(running: bool) -> void:
 		play(("footstep_run_%d" if running else "footstep_wet_%d") % randi_range(1, 4), -8.0 if not running else -5.0, randf_range(0.92, 1.08)))
 	pl.puddle_stepped.connect(func(_p: Vector3, running: bool) -> void: play("puddle_splash", 0.0 if running else -4.0))
 	pl.splashed.connect(func(amount: float) -> void: play("car_splash", lerpf(-8.0, 2.0, clampf(amount / 25.0, 0.0, 1.0))))
+	if level.deathmatch:
+		return
 	pl.defeated.connect(func() -> void:
 		play("umbrella_drop", -2.0)
 		get_tree().create_timer(1.2).timeout.connect(func() -> void: play("fail_sting", -3.0)))
 	pl.arrived.connect(func() -> void:
 		get_tree().create_timer(1.6).timeout.connect(func() -> void: play("door_open", -4.0))
 		get_tree().create_timer(2.4).timeout.connect(func() -> void: play("win_sting", -4.0)))
-	for ph in level.phones:
-		_add_phone(float(ph["x"]))
-	for car in level.cars:
-		car.approaching.connect(func() -> void: _play_3d("car_pass", car, 4.0))
-		car.splashed_puddle.connect(func(at: Vector3) -> void: _play_3d_at("car_splash", at, 2.0))
 
 
 ## Payphones marked `"ring": true` ring while Level.phone_ringing says so. A lamp in the booth
@@ -208,9 +215,24 @@ func _process(delta: float) -> void:
 	var x := pl.position.x
 	_ring_phones(delta, x)
 	var inten: float = level.rain_intensity(x)
-	var heavy := clampf((inten - 0.8) / 0.5, 0.0, 1.0)
 	var sheltered := pl.sheltered
-	var under_umbrella := pl.umbrella.open > 0.3 and not sheltered
+	var patter := pl.umbrella.open * inten if not sheltered else 0.0
+	var drum := pl.gutter_on_umbrella * pl.umbrella.open
+	var wind := absf(level.wind(x))
+	var wet := pl.wet
+	var other: Player = level.player2
+	if other:
+		var rain: float = level.rain_intensity(other.position.x)
+		if not other.sheltered:
+			patter = maxf(patter, other.umbrella.open * rain)
+		drum = maxf(drum, other.gutter_on_umbrella * other.umbrella.open)
+		wind = maxf(wind, absf(level.wind(other.position.x)))
+		inten = maxf(inten, rain)
+		wet = maxf(wet, other.wet)
+		sheltered = sheltered and other.sheltered
+		_umbrella_sound(other, 1)
+	var heavy := clampf((inten - 0.8) / 0.5, 0.0, 1.0)
+	var under_umbrella := pl.umbrella.open > 0.3 and (not other or other.umbrella.open > 0.3)
 	# Open-rain bed: always present, muffled when sheltered / under the umbrella.
 	_set_loop("rain_light", inten * (1.0 - heavy * 0.6) * 0.8, delta)
 	_set_loop("rain_heavy", inten * heavy * 0.9, delta)
@@ -222,22 +244,26 @@ func _process(delta: float) -> void:
 			target = 5000.0
 		_rain_filter.cutoff_hz = lerpf(_rain_filter.cutoff_hz, target, 1.0 - exp(-5.0 * delta))
 	_set_loop("awning", (0.75 if sheltered else 0.0) * inten, delta)
-	_set_loop("umbrella", pl.umbrella.open * inten * (0.0 if sheltered else 0.9), delta, 6.0)
+	_set_loop("umbrella", patter * 0.9, delta, 6.0)
 	# A gutter stream drumming on the canopy: fast attack, quick release as he walks out of it.
-	_set_loop("gutter_umb", pl.gutter_on_umbrella * pl.umbrella.open * 1.3, delta, 9.0)
-	_set_loop("wind", absf(level.wind(x)) * 1.2, delta)
+	_set_loop("gutter_umb", drum * 1.3, delta, 9.0)
+	_set_loop("wind", wind * 1.2, delta)
 	_set_loop("traffic", 0.25, delta)
 	var defeated := pl.state == Player.State.DEFEATED
 	_set_loop("music", 0.0 if defeated else 0.55, delta, 0.6)
 	if _music_filter:
-		var wet := pl.wet / Tun.f("wet_max")
+		wet /= Tun.f("wet_max")
 		_music_filter.cutoff_hz = lerpf(18000.0, 900.0, clampf(wet * 1.1, 0.0, 1.0))
+	_umbrella_sound(pl, 0)
+
+
+func _umbrella_sound(pl: Player, slot: int) -> void:
 	# Umbrella open/close sound when the motion starts in a new direction.
-	var d := signf(pl.open - _prev_open)
-	if d != 0.0 and int(d) != _open_dir:
-		_open_dir = int(d)
-		if d > 0.0 and _prev_open < 0.5:
+	var d := signf(pl.open - _prev_open[slot])
+	if d != 0.0 and int(d) != _open_dir[slot]:
+		_open_dir[slot] = int(d)
+		if d > 0.0 and _prev_open[slot] < 0.5:
 			play("umbrella_open", -4.0, randf_range(0.95, 1.05))
-		elif d < 0.0 and _prev_open > 0.5:
+		elif d < 0.0 and _prev_open[slot] > 0.5:
 			play("umbrella_close", -5.0, randf_range(0.95, 1.05))
-	_prev_open = pl.open
+	_prev_open[slot] = pl.open

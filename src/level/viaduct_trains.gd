@@ -97,12 +97,15 @@ func _process(delta: float) -> void:
 	var px := pl.position.x
 	var cam: Camera3D = level.camera
 	var cx := cam.position.x if cam else px
+	var other: Player = level.player2
+	if other:
+		cx = px
 	var noses := track.noses(t)
 	var shake := 0.0
 	var washes: Array = []
 	for i in _trains.size():
 		var train := _trains[i]
-		train.visible = i < noses.size() and noses[i] < cx + VIEW_M and noses[i] + track.train_len > cx - VIEW_M
+		train.visible = i < noses.size() and (_visible_at(noses[i], cx) or (other and _visible_at(noses[i], other.position.x)))
 		if not train.visible:
 			continue
 		var nx := noses[i]
@@ -112,16 +115,28 @@ func _process(delta: float) -> void:
 		var wash := track.wash_span(nx)
 		if not wash.is_empty():
 			washes.append(wash)
-	washes.sort_custom(func(a, b): return absf((a[0] + a[1]) * 0.5 - cx) < absf((b[0] + b[1]) * 0.5 - cx))
+	# Each half can be watching a different train, hundreds of metres apart.
+	washes.sort_custom(func(a, b): return _distance(a, cx, other) < _distance(b, cx, other))
 	for k in _sets.size():
-		_draw_sheet(_sets[k], washes[k] if k < washes.size() else [], pl)
+		_draw_sheet(_sets[k], washes[k] if k < washes.size() else [], pl, other)
 	_rumble(noses, t, px, pl.speed)
-	if cam:
+	if other:
+		_rumble(noses, t, other.position.x, other.speed)
+	elif cam:
 		cam.v_offset = SHAKE * shake * sin(t * 47.0) * sin(t * 13.0 + 1.1)
 		cam.h_offset = SHAKE * 0.6 * shake * sin(t * 39.0 + 0.4)
 
 
-func _draw_sheet(ss: Dictionary, wash: Array, pl: Player) -> void:
+func _visible_at(nose: float, x: float) -> bool:
+	return nose < x + VIEW_M and nose + track.train_len > x - VIEW_M
+
+
+func _distance(wash: Array, cx: float, other: Player) -> float:
+	var x: float = (wash[0] + wash[1]) * 0.5
+	return minf(absf(x - cx), absf(x - other.position.x)) if other else absf(x - cx)
+
+
+func _draw_sheet(ss: Dictionary, wash: Array, pl: Player, other: Player) -> void:
 	var sheets: Array = ss["sheets"]
 	var splash: GPUParticles3D = ss["splash"]
 	splash.emitting = not wash.is_empty()
@@ -134,9 +149,11 @@ func _draw_sheet(ss: Dictionary, wash: Array, pl: Player) -> void:
 	var mat: ShaderMaterial = ss["mat"]
 	mat.set_shader_parameter("front", a)
 	mat.set_shader_parameter("back", a + Track.WASH_LEN)
-	var umb := pl.umbrella
-	var canopy := umb.canopy_center()
-	var r := umb.current_radius() if pl.open > 0.3 and not pl._dropped_umbrella else 0.0
+	var canopies: Array[Vector4] = []
+	for p: Player in [pl, other]:
+		if p and p.open > 0.3 and not p._dropped_umbrella:
+			var c := p.umbrella.canopy_center()
+			canopies.append(Vector4(c.x, c.y, c.z, p.umbrella.current_radius()))
 	var i := 0
 	var x := a + SEG * 0.5
 	while i < sheets.size():
@@ -153,8 +170,9 @@ func _draw_sheet(ss: Dictionary, wash: Array, pl: Player) -> void:
 			if not _floors.is_empty():
 				var fl: PackedFloat32Array = _floors[l]
 				bottom = fl[clampi(int((x - track.x0) / SEG), 0, fl.size() - 1)]
-			if r > 0.0 and absf(x - canopy.x) < r and absf(z - canopy.z) < r:
-				bottom = maxf(bottom, canopy.y + 0.12)
+			for canopy in canopies:
+				if absf(x - canopy.x) < canopy.w and absf(z - canopy.z) < canopy.w:
+					bottom = maxf(bottom, canopy.y + 0.12)
 			mi.position = Vector3(x, (top + bottom) * 0.5, z)
 			mi.scale.y = top - bottom
 			mi.set_instance_shader_parameter("top_y", top)

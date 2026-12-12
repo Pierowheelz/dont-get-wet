@@ -271,8 +271,9 @@ func _shots_at(man: NpcBody, n: int) -> Array:
 	return out
 
 
-func _pad_axis(axis: JoyAxis, v: float) -> void:
+func _pad_axis(axis: JoyAxis, v: float, device := 0) -> void:
 	var ev := InputEventJoypadMotion.new()
+	ev.device = device
 	ev.axis = axis
 	ev.axis_value = v
 	Input.parse_input_event(ev)
@@ -1203,7 +1204,7 @@ func _tests() -> Array[Callable]:
 		_test_courier_slicker, _test_helicopters, _test_squalls, _test_skyway_terminal, _test_quiet_drive_by, _test_runners, _test_long_lane,
 		_test_dynamic_resolution, _test_menu_width,
 		_test_credits_scroll, _test_slider_saves, _test_shop_fits, _test_small_screen_text, _test_tree_cover,
-		_test_country_build, _test_suburban_build, _run_tests, _test_storefronts
+		_test_country_build, _test_suburban_build, _run_tests, _test_storefronts, _test_deathmatch
 	]
 
 
@@ -3554,3 +3555,155 @@ func _test_long_lane() -> void:
 	add_child(level)
 	await _frames(5)
 	level.player.set_physics_process(false)
+
+
+func _test_duel_pads() -> void:
+	var pads := DuelInput.assign([-1, -1], [7, 3])
+	check(pads == [3, 7] and DuelInput.assign(pads, [7, 9]) == [9, 7],
+		"non-contiguous gamepad IDs keep their slots when one pad reconnects")
+	# Synthetic events populate the per-device state without physical hardware.
+	var first := DuelInput.new(0)
+	var second := DuelInput.new(1)
+	_pad_axis(JOY_AXIS_LEFT_X, -0.6, 3)
+	_pad_axis(JOY_AXIS_LEFT_X, 1.0, 7)
+	_pad_axis(JOY_AXIS_RIGHT_X, -1.0, 7)
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 3)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0, 7)
+	var fire := InputEventJoypadButton.new()
+	fire.device = 7
+	fire.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	fire.pressed = true
+	Input.parse_input_event(fire)
+	Input.flush_buffered_events()
+	first.poll(1.0 / 60.0, pads[0])
+	second.poll(1.0 / 60.0, pads[1])
+	check(first.walk < 0.0 and first.walk > -1.0 and second.walk == 1.0 and first.tilt == 0.0 and second.tilt == -1.0,
+		"left sticks walk independently without steering the umbrellas")
+	check(first.open == 1.0 and first.hurry == 0.0 and not first.fire
+		and second.open == 0.0 and second.hurry == 1.0 and second.fire, "RT, LT and RB stay on their own pads")
+	for device in pads:
+		for axis in [JOY_AXIS_LEFT_X, JOY_AXIS_RIGHT_X, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			_pad_axis(axis, 0.0, device)
+	fire.pressed = false
+	Input.parse_input_event(fire)
+	Input.flush_buffered_events()
+
+
+func _test_deathmatch() -> void:
+	_test_duel_pads()
+	if is_instance_valid(level):
+		level.free()
+	var menu := await _open_menu()
+	await _press(menu, "Local deathmatch")
+	for id: String in Game.map_order():
+		var button := _menu_button(menu, Game.nodes[id]["name"])
+		check((button == null) == Game.is_soon(id), "deathmatch offers every built street only: " + id)
+	menu.free()
+
+	var was := Game.run
+	Game.run = Run.new("left", "canal_row")
+	Game.run.upgrades[&"pressure"] = 3
+	var before := Game.run.to_dict().duplicate(true)
+	Game.autopilot = false
+	Game.deathmatch = true
+	Game.checkpoint = {}
+	Game.current_level = "main_street"
+	var lv := Level.new()
+	add_child(lv)
+	var p := lv.player
+	var q := lv.player2
+	var mid := lv.length * 0.5
+	var offset := DuelCamera.spawn_offset(lv)
+	await _frames(5)
+	check(is_equal_approx(p.position.x, mid - offset) and is_equal_approx(q.position.x, mid + offset)
+		and p.state == Player.State.STOPPED and q.state == Player.State.STOPPED,
+		"two idle sticks hold both players at opposite edges around mid-street")
+	check(p.gun.armed and q.gun.armed and Game.gun_pressure_mult() == 1.0,
+		"both players start armed with equal base equipment even on Main Street")
+	check(not lv.duel_camera.split and lv.cars.is_empty() and lv.checkpoints.is_empty(),
+		"one shared view without traffic or campaign checkpoints")
+	var cam := lv.duel_camera
+	var width := get_viewport().get_visible_rect().size.x
+	var left_x := cam.screen_point(p).x / width
+	var right_x := cam.screen_point(q).x / width
+	check(left_x > 0.0 and left_x < 0.24 and right_x > 0.76 and right_x < 1.0,
+		"spawn points are near the screen edges (%.2f, %.2f)" % [left_x, right_x])
+	lv.hud._toggle_pause()
+	var clock := lv.elapsed
+	await _idle_frames(3)
+	check(lv.elapsed == clock and _menu_button(lv.hud, "Change street") != null, "duel pause freezes the street")
+	lv.hud._toggle_pause()
+	_key(KEY_D, true)
+	await _frames(20)
+	_key(KEY_D, false)
+	check(p.position.x > mid - offset and is_equal_approx(q.position.x, mid + offset),
+		"player one moves without moving player two")
+	_key(KEY_LEFT, true)
+	await _frames(20)
+	_key(KEY_LEFT, false)
+	check(q.position.x < mid + offset, "player two can walk left independently")
+	await _frames(21)
+	p.set_physics_process(false)
+	q.set_physics_process(false)
+	p.position.x = 5.0
+	q.position.x = lv.end_x
+	await _idle_frames(45)
+	check(cam.split and cam.screen_point(p).x < width * 0.5 and cam.screen_point(q).x > width * 0.5,
+		"wide separation splits the view in street order")
+	p.position.x = 7.0
+	q.position.x = 6.0
+	await _idle_frames(45)
+	check(not cam.split and cam.screen_point(q).x < cam.screen_point(p).x, "crossing merges the cameras")
+	p.position.x = lv.end_x
+	await _idle_frames(45)
+	check(cam.split and cam.screen_point(q).x < width * 0.5 and cam.screen_point(p).x > width * 0.5,
+		"splitting after a crossover puts player two on the left")
+	# Fire through the actual input, pose, droplet collision and end-of-tick resolution.
+	p.position.x = 6.0
+	q.position.x = 9.0
+	p.wet = 0.0
+	q.wet = 0.0
+	p.set_physics_process(true)
+	q.set_physics_process(true)
+	_key(KEY_E, true)
+	_key(KEY_F, true)
+	await _frames(32)
+	_key(KEY_F, false)
+	_key(KEY_E, false)
+	check(q.stats.wet_hit > 0.0 and p.stats.wet_hit == 0.0, "a shot wets the opponent and spares its shooter")
+	_key(KEY_J, true)
+	_key(KEY_O, true)
+	await _frames(60)   # the first shot leaves as the shaft levels and can sail over; the next lands
+	_key(KEY_O, false)
+	_key(KEY_J, false)
+	check(p.stats.wet_hit > 0.0, "player two can return fire to the left")
+	q.soak(q.wet_max(), &"shot")
+	await _idle_frames(3)
+	check(lv.finished and get_tree().paused and labels_of(lv.hud).has("PLAYER 1 WINS")
+		and _menu_button(lv.hud, "Rematch") != null, "100% wet freezes the match and offers a rematch")
+	get_tree().paused = false
+	lv.free()
+
+	for id in ["telstar_parade", "skyway_terminal", "long_lane"]:
+		Game.current_level = id
+		lv = Level.new()
+		add_child(lv)
+		await _frames(4)
+		check(lv.cars.is_empty() and not lv.attackers and not lv.helicopters and not lv.henchmen
+			and not lv.courier and not lv.drive_bys and not lv.runners and not lv.squalls
+			and lv.phones.is_empty() and WetBody.of_level(lv).size() == 2, "no player-triggered encounters on " + id)
+		if id == "telstar_parade":
+			var x := lv.player2.position.x
+			var eta := lv.wash_eta(x, lv.elapsed)
+			check(is_finite(eta) and lv.wash_at(x, lv.elapsed + eta + 0.01), "timed train wash still reaches player two")
+			lv.player.soak(lv.player.wet_max(), &"shot")
+			lv.player2.soak(lv.player2.wet_max(), &"shot")
+			await _idle_frames(3)
+			check(lv.finished and labels_of(lv.hud).has("DRAW"), "both players soaked in the same tick draw")
+			get_tree().paused = false
+		lv.free()
+	check(Game.checkpoint.is_empty() and Game.run.to_dict() == before, "deathmatch leaves campaign progress alone")
+	Game.deathmatch = false
+	Game.autopilot = true
+	Game.current_level = Game.start_node
+	Game.run = was

@@ -5,6 +5,10 @@ extends Node3D
 
 var level: Node
 var camera: Camera3D
+var player: Node                    # whose umbrella stops these drops and whose puddle steps splash; level.player if unset
+var box_view := Vector2.ZERO        # set before _ready to size the box for a view other than the street's (see view_scale)
+var anchor_x := NAN                 # the main layer's centre x, when a split view places it rather than the camera
+var near_x := NAN                   # the foreground layer's centre x, likewise
 var _rain: GPUParticles3D
 var _near: GPUParticles3D
 var _splash: GPUParticles3D
@@ -17,7 +21,10 @@ var _rain_y := 6.5                  # centre of the main layer's box, raised for
 
 const BOX := Vector3(16.0, 7.0, 5.5)   # the main layer's half extents under the default camera
 const BOX_Z := 1.0                     # its centre in z
+const NEAR_BOX := Vector3(6.0, 4.5, 1.2)   # the foreground layer's half extents
+const NEAR_Z := 2.2                     # and its centre's distance in front of the camera
 const MAX_GROW := 1.8                  # a wider view gets at most this many times the drops
+const MIN_GROW := 0.25                 # and a narrower box (one half of a split screen) proportionally fewer
 
 
 ## Detach the splash sub-emitter before anything is freed: tearing down a GPUParticles3D whose
@@ -34,18 +41,20 @@ func _ready() -> void:
 	var shader: Shader = load("res://src/fx/rain.gdshader")
 	_splash = _make_splash()
 	add_child(_splash)
-	if level.player:
-		level.player.puddle_stepped.connect(_step_splash)
+	if player == null:
+		player = level.get("player")
+	if player:
+		player.puddle_stepped.connect(_step_splash)
 
 	_mat = ShaderMaterial.new()
 	_mat.shader = shader
 	var low: bool = Game.settings.get("low_quality", false)
 	# A street with a wider camera gets a bigger box with proportionally more drops, a little thicker so
 	# they still read at that distance; every other street gets exactly the default layer.
-	var view := view_scale()
+	var view := box_view if box_view.x > 0.0 else view_scale()
 	var ext := Vector3(BOX.x * view.x, BOX.y + view.y * 0.5, BOX.z)
 	_rain_y = 6.5 + view.y * 0.5
-	var grow := clampf(view.x * ext.y / BOX.y, 1.0, MAX_GROW)
+	var grow := clampf(view.x * ext.y / BOX.y, MIN_GROW, MAX_GROW)
 	_rain = _make_layer(_mat, int((7000 if low else 16000) * grow), ext, 0.38 * sqrt(view.x), 0.011 * pow(view.x, 0.7), 0.36)
 	add_child(_rain)
 	_rain.sub_emitter = _rain.get_path_to(_splash)
@@ -53,7 +62,7 @@ func _ready() -> void:
 	# Foreground layer: fewer, longer, softer streaks close to the camera.
 	_near_mat = ShaderMaterial.new()
 	_near_mat.shader = shader
-	_near = _make_layer(_near_mat, 900, Vector3(6.0, 4.5, 1.2), 0.68, 0.014, 0.095)
+	_near = _make_layer(_near_mat, 900, NEAR_BOX, 0.68, 0.014, 0.095)
 	add_child(_near)
 
 	_debris = _make_debris()
@@ -75,16 +84,23 @@ func _ready() -> void:
 func view_scale() -> Vector2:
 	if not level.has_method("cam"):
 		return Vector2(1.0, 0.0)   # the title screen's rain, under the default camera
+	var v := view_for(level.cam("distance"), level.cam("height"), level.cam("fov"), level.cam("pitch"))
+	return Vector2(maxf(v.x, 1.0), maxf(v.y, 0.0))
+
+
+## view_scale for a camera `distance` from the player plane, at `height`, with vertical `fov` and
+## `pitch` in degrees, whose view is `width` times as wide for its height as the default one's.
+static func view_for(distance: float, height: float, fov: float, pitch: float, width := 1.0) -> Vector2:
 	var back := BOX_Z - BOX.z
 	var pz := Tun.f("player_z")
 	var d0 := pz + Tun.f("camera_distance") - back
-	var d1 := pz + float(level.cam("distance")) - back
+	var d1 := pz + distance - back
 	var f0 := deg_to_rad(Tun.f("camera_fov")) * 0.5
-	var f1 := deg_to_rad(float(level.cam("fov"))) * 0.5
-	var kx := tan(f1) * d1 / (tan(f0) * d0)
+	var f1 := deg_to_rad(fov) * 0.5
+	var kx := tan(f1) * d1 * width / (tan(f0) * d0)
 	var top0 := Tun.f("camera_height") + d0 * tan(f0 + deg_to_rad(Tun.f("camera_pitch_deg")))
-	var top1 := float(level.cam("height")) + d1 * tan(f1 + deg_to_rad(float(level.cam("pitch"))))
-	return Vector2(maxf(kx, 1.0), maxf(top1 - top0, 0.0))
+	var top1 := height + d1 * tan(f1 + deg_to_rad(pitch))
+	return Vector2(kx, top1 - top0)
 
 
 func _make_layer(mat: ShaderMaterial, amount: int, extents: Vector3, length: float, width: float, alpha: float) -> GPUParticles3D:
@@ -187,11 +203,11 @@ func _make_debris() -> GPUParticles3D:
 func _process(_delta: float) -> void:
 	if camera == null or level == null:
 		return
-	var cx := camera.global_position.x
+	var cx := camera.global_position.x if is_nan(anchor_x) else anchor_x
 	var dir: Vector3 = level.rain_dir(cx)
 	var inten: float = level.rain_intensity_raw(cx)
 	_rain.global_position = Vector3(cx, _rain_y, BOX_Z)
-	_near.global_position = Vector3(cx, 3.0, camera.global_position.z - 2.2)
+	_near.global_position = Vector3(camera.global_position.x if is_nan(near_x) else near_x, 3.0, camera.global_position.z - NEAR_Z)
 	for m in [_mat, _near_mat]:
 		m.set_shader_parameter("fall_dir", dir)
 		m.set_shader_parameter("intensity", inten)
@@ -205,7 +221,7 @@ func _process(_delta: float) -> void:
 	_debris_mat.initial_velocity_min = 3.0 + absf(w) * 6.0
 	_debris_mat.initial_velocity_max = 5.0 + absf(w) * 9.0
 	var umb := Vector4(0, -100, 0, 0)
-	var pl: Node = level.get("player")
+	var pl := player
 	if pl and pl.umbrella and pl.umbrella.open > 0.05 and not pl._dropped_umbrella:
 		var c: Vector3 = pl.umbrella.canopy_center()
 		umb = Vector4(c.x, c.y + 0.1, c.z, pl.umbrella.current_radius())

@@ -11,6 +11,7 @@ const SETTLE_S := 2.0          # after the street loads and after each change
 const UP_HEADROOM := 0.85      # step up when the predicted GPU time fits this share of the budget
 const UP_AFTER_S := 4.0        # ...for this long
 const UP_LOCK_S := 60.0        # no stepping up for this long after a step up had to be undone
+const GROUP := &"measured_views"  # SubViewports that render the street too (split screen): their GPU time counts
 
 ## The step the last street ended on, so the next one starts there instead of relearning it.
 static var _carry := 0
@@ -51,7 +52,11 @@ func _process(delta: float) -> void:
 		_settle -= delta
 		return
 	_frame_ms.append(wall)
-	_gpu_ms.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
+	var gpu_now := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	for vp: Viewport in get_tree().get_nodes_in_group(GROUP):
+		RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
+		gpu_now += RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
+	_gpu_ms.append(gpu_now)
 	_window += delta
 	if _window < WINDOW_S:
 		return

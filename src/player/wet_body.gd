@@ -6,7 +6,7 @@ extends Node3D
 ## body). Each body has its own wetness, out of wet_max(); its canopy, if it holds one open, is a
 ## collider on canopy_mask(), and stops droplets flown at it. A weatherproof body is wet only by
 ## shots. When a body is soaked it gives up the same way every time: drops its umbrella and trudges
-## off the left of the screen (_give_up, then _trudge each frame).
+## off, left unless trudge_dir says otherwise (_give_up, then _trudge each frame).
 
 const GROUP := &"wet_bodies"
 
@@ -34,6 +34,7 @@ var umbrella: Umbrella
 var speed := 0.0
 var _dropped_umbrella := false
 var _end_t := 0.0
+var trudge_dir := -1.0             # the way along X he trudges off once soaked
 
 
 func _enter_tree() -> void:
@@ -89,7 +90,7 @@ static func of_level(lv: Node) -> Array:
 	return lv.get_tree().get_nodes_in_group(GROUP).filter(func(b: Node) -> bool: return b.level == lv)
 
 
-## Soaked: sad face, umbrella dropped half-folded at his feet. _trudge then walks him off the left.
+## Soaked: sad face, umbrella dropped half-folded at his feet. _trudge then walks him off along trudge_dir.
 func _give_up() -> void:
 	visual.call("set_mood", &"sad")
 	_dropped_umbrella = true
@@ -106,13 +107,14 @@ func _give_up() -> void:
 	_end_t = 0.0
 
 
-## One frame of the walk off after _give_up: he stops, turns round and trudges off to the left.
+## One frame of the walk off after _give_up: he stops, turns round and trudges off along trudge_dir.
 func _trudge(delta: float) -> void:
 	_end_t += delta
 	if _end_t < GIVE_UP_PAUSE:
 		speed = move_toward(speed, 0.0, 3.0 * delta)
 	else:
-		rotation.y = move_toward(rotation.y, PI, 4.0 * delta)
+		var away := 0.0 if trudge_dir > 0.0 else (-PI if rotation.y <= -PI * 0.5 else PI)
+		rotation.y = move_toward(rotation.y, away, 4.0 * delta)
 		speed = move_toward(speed, TRUDGE_SPEED, 1.5 * delta)
-		position.x -= speed * delta
+		position.x += trudge_dir * speed * delta
 	position.y = level.ground_y(position.x)

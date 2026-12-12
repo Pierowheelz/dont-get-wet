@@ -80,9 +80,14 @@ func holding() -> bool:
 	return _hold > 0.0
 
 
-## +1 forward, -1 behind: the way the shaft leans.
+## +1 forward, -1 behind: the way the shaft leans (world_side() is the way along X).
 func aim_sign() -> float:
 	return -1.0 if player.tilt < -BACK_TILT * Tun.f("umbrella_max_tilt") else 1.0
+
+
+## +1 toward +X, -1 toward -X: the way along the street the shaft leans.
+func world_side() -> float:
+	return aim_sign() * player.facing
 
 
 ## The end of the shaft, where the water leaves.
@@ -94,7 +99,7 @@ func muzzle() -> Vector3:
 func barrel() -> Vector3:
 	var d := player.umbrella.global_basis.y
 	d.z = 0.0
-	return d.normalized() if d.length() > 0.01 else Vector3(aim_sign(), 0.0, 0.0)
+	return d.normalized() if d.length() > 0.01 else Vector3(world_side(), 0.0, 0.0)
 
 
 ## True if `body`'s chest is within ASSIST of the shaft's line, so a shot would land on it.
@@ -104,7 +109,7 @@ func on_line(body: WetBody) -> bool:
 	return to.length() > 0.01 and barrel().angle_to(to.normalized()) <= ASSIST
 
 
-## The nearest body it can wet on the side it aims, within range of `from` (null if none).
+## The nearest body it can wet on `side` (+1 toward +X), within range of `from` (null if none).
 func mark(from: Vector3, side: float) -> WetBody:
 	var best: WetBody = null
 	var best_d := Game.gun_range() + 0.3
@@ -123,8 +128,8 @@ func fire() -> DropletBurst:
 	_cool = Tun.f("gun_cadence")
 	_hold = HOLD_S
 	recoil = 1.0
-	var side := aim_sign()
-	last_side = side
+	last_side = aim_sign()
+	var side := world_side()
 	var from := muzzle()
 	var reach := Game.gun_range()
 	var v0 := barrel() * SPEED

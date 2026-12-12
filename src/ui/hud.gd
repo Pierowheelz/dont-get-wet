@@ -48,7 +48,7 @@ var _result_tween: Tween
 var pause_when_away := false
 
 
-func _ready() -> void:
+func _setup_canvas() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_sound = UISound.new()
@@ -79,6 +79,12 @@ func _ready() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(shade)
 
+	Inputs.pad_lost.connect(_pause_when_away)
+	pause_when_away = DisplayServer.get_name() != "headless" and not Game.autopilot and Game._shots.is_empty()
+
+
+func _ready() -> void:
+	_setup_canvas()
 	_meters = DrawBox.new(_draw_meters, Vector2(480, 200), true)
 	_meters.position = Vector2(40, 28)
 	_root.add_child(_meters)
@@ -147,8 +153,6 @@ func _ready() -> void:
 		_touch.armed = level.player.gun.armed
 
 	Inputs.device_changed.connect(_on_device_changed)
-	Inputs.pad_lost.connect(_pause_when_away)
-	pause_when_away = DisplayServer.get_name() != "headless" and not Game.autopilot and Game._shots.is_empty()
 	if level.level_id == Game.start_node and not Game.run.completed.has(level.level_id) and not level.resumed:
 		_show_tutorial()
 

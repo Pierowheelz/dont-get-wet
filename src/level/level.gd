@@ -37,6 +37,9 @@ var helicopters: Helicopter    # the level's `helicopters` (shuttles whose rotor
 var squalls: Squall            # the level's `squalls` (gusts down the lane that shake the trees' water down), or null
 
 var player: Player
+var deathmatch := false
+var player2: Player
+var duel_camera: DuelCamera
 var camera: Camera3D
 var rain_fx: RainFX
 var hud: Node
@@ -55,6 +58,8 @@ var _t := 0.0
 
 func _ready() -> void:
 	Tun.reload()
+	deathmatch = Game.deathmatch
+	set_physics_process(deathmatch)
 	level_id = Game.current_level if Game.current_level != "" else Game.start_node
 	Game.current_level = level_id
 	data = Game.level_data(level_id)
@@ -66,7 +71,8 @@ func _ready() -> void:
 	_gusts = data.get("gusts", false)
 	for c in data.get("crossings", []):
 		crossings.append([float(c["x"]), float(c["x"]) + float(c["w"])])
-	checkpoints = data.get("checkpoints", [])
+	if not deathmatch:
+		checkpoints = data.get("checkpoints", [])
 	dry_falloff = float(data.get("dry", {}).get("falloff", NAN))
 	for l in data.get("lots", []):
 		if l.get("cover", "") == "trees":
@@ -96,6 +102,65 @@ func _ready() -> void:
 	_setup_environment()
 	_setup_shop_lights()
 
+	if deathmatch:
+		var mid := length * 0.5
+		var offset := DuelCamera.spawn_offset(self)
+		player = _duelist(0, mid - offset)
+		player2 = _duelist(1, mid + offset)
+		# Resolve both players together after their weather and all in-flight shots this tick.
+		process_physics_priority = 100
+	else:
+		_start_walk()
+
+	camera = Camera3D.new()
+	camera.fov = cam("fov")
+	camera.far = 400.0 if data.has("camera") else 200.0
+	add_child(camera)
+	camera.make_current()
+	add_child(DynamicResolution.new())
+	if deathmatch:
+		duel_camera = DuelCamera.new()
+		duel_camera.level = self
+		add_child(duel_camera)
+		duel_camera.update_view(0.0)
+	else:
+		_setup_walk_camera()
+
+	var feats := preload("res://src/level/features.gd").new()
+	feats.build(self, world, data)
+	if track:
+		var trains := preload("res://src/level/viaduct_trains.gd").new()
+		trains.level = self
+		add_child(trains)
+
+	if deathmatch:
+		hud = preload("res://src/ui/duel_hud.gd").new()
+	else:
+		_add_encounters()
+		hud = preload("res://src/ui/hud.gd").new()
+		_load_hints()
+	hud.level = self
+	add_child(hud)
+	Game.hide_loading()   # the HUD starts on black and fades in
+	if Game.settings.get("painterly", true):
+		add_child(preload("res://src/fx/post_fx.gd").new())
+	if ResourceLoader.exists("res://src/audio/level_audio.gd"):
+		audio = load("res://src/audio/level_audio.gd").new()
+		audio.level = self
+		add_child(audio)
+
+
+func _duelist(slot: int, x: float) -> Player:
+	var p := Player.new()
+	p.name = "Player%d" % (slot + 1)
+	p.level = self
+	p.duel_slot = slot
+	p.position = Vector3(x, ground_y(x), Tun.f("player_z"))
+	add_child(p)
+	return p
+
+
+func _start_walk() -> void:
 	player = Player.new()
 	player.name = "Player"
 	player.level = self
@@ -120,21 +185,16 @@ func _ready() -> void:
 	player.defeated.connect(_on_defeated)
 	player.arrived.connect(_on_arrived)
 
-	camera = Camera3D.new()
-	camera.fov = cam("fov")
-	camera.far = 400.0 if data.has("camera") else 200.0
-	add_child(camera)
+
+func _setup_walk_camera() -> void:
 	_cam_x = player.position.x + cam("lead")
 	_update_camera(1.0)
-	camera.make_current()
 	if OS.get_cmdline_user_args().has("--player-close"):   # screenshot aid: a close camera on the walker
 		var close := Camera3D.new()
 		close.fov = 30.0
 		player.add_child(close)
 		close.position = Vector3(0.2, 1.05, 4.6)
 		close.make_current.call_deferred()
-
-	add_child(DynamicResolution.new())
 
 	var t1 := Time.get_ticks_msec()
 	rain_fx = RainFX.new()
@@ -144,8 +204,9 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--fps-log"):
 		print("rain/cover map: %d ms" % (Time.get_ticks_msec() - t1))
 
-	var feats := preload("res://src/level/features.gd").new()
-	feats.build(self, world, data)
+
+## Only the campaign has traffic, pedestrians and player-triggered encounters.
+func _add_encounters() -> void:
 	for c in data.get("crossings", []):
 		if c.get("car", false):
 			var car := CarHazard.new()
@@ -155,11 +216,6 @@ func _ready() -> void:
 			world.add_child(car)
 			cars.append(car)
 			car.approaching.connect(_on_car_approaching)
-
-	if track:
-		var trains := preload("res://src/level/viaduct_trains.gd").new()
-		trains.level = self
-		add_child(trains)
 
 	var peds := preload("res://src/level/pedestrians.gd").new()
 	peds.level = self
@@ -221,18 +277,6 @@ func _ready() -> void:
 	traffic.level = self
 	add_child(traffic)
 
-	hud = preload("res://src/ui/hud.gd").new()
-	hud.level = self
-	add_child(hud)
-	Game.hide_loading()   # the HUD starts on black and fades in
-	if Game.settings.get("painterly", true):
-		add_child(preload("res://src/fx/post_fx.gd").new())
-	if ResourceLoader.exists("res://src/audio/level_audio.gd"):
-		audio = load("res://src/audio/level_audio.gd").new()
-		audio.level = self
-		add_child(audio)
-	_load_hints()
-
 
 func _parse_features() -> void:
 	for f in data.get("features", []):
@@ -252,10 +296,12 @@ func _parse_features() -> void:
 	for g in builder.gutters:
 		gutters.append(g["x"])
 	track = builder.track
+	_join_sun_to_cover()
+	if deathmatch:
+		return
 	for pr in data.get("props", []):
 		if pr.get("id", "") == "phone_booth" and pr.get("ring", false):
 			phones.append({"x": float(pr["x"]), "keep": bool(pr.get("keep", false)), "line": String(pr.get("line", ""))})
-	_join_sun_to_cover()
 
 
 ## Sun breaks sit inset in an open lot, leaving a strip of rain between the break and the awning
@@ -414,8 +460,28 @@ func progress() -> float:
 
 # --- loop -----------------------------------------------------------------------------------
 
+## Last physics task of a duel. A shot can fill the meter after Player's own wetness step.
+func _physics_process(_delta: float) -> void:
+	if finished:
+		return
+	var out1 := player.wet >= player.wet_max()
+	var out2 := player2.wet >= player2.wet_max()
+	if not out1 and not out2:
+		return
+	finished = true
+	get_tree().paused = true
+	hud.show_winner(0 if out1 and out2 else (2 if out1 else 1))
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	if deathmatch:
+		elapsed += delta
+		duel_camera.update_view(delta)
+		_update_gutter_streams()
+		if Input.is_action_just_pressed(&"restart"):
+			Game.play_deathmatch(level_id)
+		return
 	if player and player.state != Player.State.DEFEATED and player.state != Player.State.DONE and not finished:
 		elapsed += delta
 	_update_camera(delta)
@@ -464,17 +530,22 @@ func _update_gutter_streams() -> void:
 		var col: MeshInstance3D = gv[1]
 		var sp: GPUParticles3D = gv[2]
 		var top: float = gv[3]
-		var bottom := 0.02
-		if absf(gx - player.position.x) < 1.6 and player.gutter_on_umbrella > 0.0:
-			# canopy surface height at the stream (dome: highest at the shaft)
-			var c: Vector3 = player.umbrella.canopy_center()
-			var r: float = maxf(player.umbrella.current_radius(), 0.01)
-			var d := clampf(absf(gx - c.x) / r, 0.0, 1.0)
-			bottom = c.y + 0.15 - 0.3 * d * d
+		var bottom := _gutter_bottom(player, gx)
+		if player2:
+			bottom = maxf(bottom, _gutter_bottom(player2, gx))
 		var h := top - bottom
 		col.scale.y = h
 		col.position.y = bottom + h * 0.5
 		sp.position.y = bottom + 0.03
+
+
+func _gutter_bottom(p: Player, gx: float) -> float:
+	if absf(gx - p.position.x) >= 1.6 or p.gutter_on_umbrella <= 0.0:
+		return 0.02
+	var c := p.umbrella.canopy_center()
+	var r := maxf(p.umbrella.current_radius(), 0.01)
+	var d := clampf(absf(gx - c.x) / r, 0.0, 1.0)
+	return c.y + 0.15 - 0.3 * d * d
 
 
 var _seen := {}

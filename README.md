@@ -82,6 +82,28 @@ game draws it at a lower resolution until it catches up.
 
 Touch screens get on-screen controls.
 
+## Local deathmatch
+
+Choose **Local deathmatch** on the title screen and pick any built street. Two players start
+near opposite edges of the same view, halfway down the street. Walk apart to zoom out and
+split the screen. Come together to share one view again. If you cross, the leftmost player
+gets the left half when the screen splits again.
+
+**First to 100% wet loses.** Both umbrellas have a water gun. Aim with the umbrella closed
+and fire at close range. Hold it open in the rain to refill, or stand under a gutter for a
+faster refill. Rain and passing trains can soak either player. Traffic and scripted encounters
+sit this one out. Both players use the same base equipment, and matches leave your runs alone.
+
+| Action | Each gamepad | P1 keyboard | P2 keyboard |
+|---|---|---|---|
+| Walk left or right | Left stick | A / D | ← / → |
+| Aim or tilt | Right stick | Q / E | J / L |
+| Open umbrella | RT | Space | I |
+| Hurry while moving | LT | Shift | K |
+| Fire | RB | F | O |
+
+Use Start or Esc to pause, restart, change streets, or leave the match.
+
 ## Credits
 
 Characters, sounds, fonts and other assets are listed in [`assets/CREDITS.md`](assets/CREDITS.md).
@@ -121,7 +143,7 @@ python3 tools/gpu_passes.py OUT_DIR main_street base ssr msaa,fxaa   # per-pass 
 tools/ab_shot.sh OUT_DIR main_street "ssr msaa" -- --start-x=70     # paused frame with/without each config: image diff vs noise floor
 ```
 
-Debug game args (after `--`): `--level=ID`, `--autopilot`, `--human`, `--lazy` (never opens the
+Debug game args (after `--`): `--level=ID`, `--deathmatch` (with `--level=ID`), `--autopilot`, `--human`, `--lazy` (never opens the
 umbrella), `--start-x=M`, `--wet=N`, `--fps-log`, `--shots=t1,t2 --shot-dir=DIR`, `--save=ABS_PATH`
 (read and write this save file instead of the player's own), `--auto-continue` (the score screen
 presses Continue), `--trace=PATH` (autopilot writes a JSON-lines run trace), `--resume-checkpoint=N` (start the

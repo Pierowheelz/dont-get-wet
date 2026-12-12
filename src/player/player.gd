@@ -3,6 +3,9 @@ extends WetBody
 ## The walker: auto-walks along +X, the player only controls the umbrella, hurry, stop and tilt
 ## (and, on armed streets, the water shot: WaterGun). Owns stamina, wetness and the analytic
 ## rain-exposure model (docs/DESIGN.md §5); splashes and shots wet him through WetBody.
+## In a local deathmatch (duel_slot 0 or 1) he is walked instead, either way along the street, by
+## that player's own controls (DuelInput), always armed, held within the street and never entering
+## a door; he turns round to walk the other way.
 
 signal defeated
 signal arrived
@@ -54,6 +57,19 @@ var _hit_t := -INF
 var _wall_x := INF                 # while a side-street car crosses, the kerb he can't walk past (CarHazard.wall_for)
 
 var gun: WaterGun
+const Controls := preload("res://src/core/duel_input.gd")
+## -1 in the campaign; 0 or 1 for a local deathmatch player, set before he is added to the tree.
+var duel_slot := -1
+var facing := 1.0                  # +1 facing +X, -1 facing -X (always +1 in the campaign)
+const TURN_SPEED := 10.0           # rad/s he turns round at (through facing the camera)
+const DUEL_EDGE := 0.5             # m short of x = 0 he is held at; the far end is level.end_x
+const TURN_READY := 0.7            # cos of how far round he must be before he walks off the new way
+var _controls: Controls
+var _vel := 0.0                    # duel: signed speed along X
+var _tilt_world := 0.0             # duel: the shaft's lean toward +X; tilt follows it as he turns
+var _faced := false
+var _fill: OmniLight3D
+var _rim: OmniLight3D
 var _prev_x := 0.0
 var _step_phase := 0.0
 var _ap_hold := 0.0
@@ -94,12 +110,13 @@ func _ready() -> void:
 	add_child(umbrella)
 	gun = WaterGun.new()
 	gun.player = self
-	gun.armed = Game.armed(level.level_id)
+	gun.armed = duel_slot >= 0 or Game.armed(level.level_id)
 	gun.shots = gun.capacity()
 	add_child(gun)
 	_prev_x = position.x
 	# Soft fill light so the walker reads against the dark street.
 	var fill := OmniLight3D.new()
+	_fill = fill
 	fill.light_color = Color(0.85, 0.88, 1.0)
 	fill.light_energy = 0.7
 	fill.omni_range = 3.2
@@ -112,6 +129,7 @@ func _ready() -> void:
 	for mesh: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
 		mesh.layers |= PORTRAIT
 	var rim := OmniLight3D.new()
+	_rim = rim
 	rim.light_cull_mask = PORTRAIT
 	rim.light_color = Color(0.59, 0.78, 1.0)
 	rim.light_energy = 3.8
@@ -143,12 +161,23 @@ func _ready() -> void:
 	_drips.position = Vector3(0, 1.0, 0)
 	_drips.emitting = false
 	add_child(_drips)
+	if duel_slot >= 0:
+		_controls = Controls.new(duel_slot)
+		# Lit from the camera's side whichever way he faces.
+		fill.top_level = true
+		rim.top_level = true
+		_face(1.0 if duel_slot == 0 else -1.0)
 
 
 func _physics_process(delta: float) -> void:
 	match state:
 		State.DEFEATED:
 			_trudge(delta)
+			if duel_slot >= 0:
+				var b := duel_bounds()
+				if position.x <= b.x or position.x >= b.y:
+					position.x = clampf(position.x, b.x, b.y)
+					speed = 0.0
 			return
 		State.ENTERING, State.DONE:
 			_process_entering(delta)
@@ -161,7 +190,17 @@ func _physics_process(delta: float) -> void:
 	var fire_req: bool
 	var aim_in := NAN                # where the furled shaft is aimed (rad), NAN at rest
 	var max_tilt := Tun.f("umbrella_max_tilt")
-	if Game.autopilot:
+	if duel_slot >= 0:
+		if not _faced:
+			_face_opponent()
+		_controls.poll(delta)
+		u = _controls.open
+		h = _controls.hurry
+		tl = _controls.tilt * facing
+		stop_req = _controls.walk == 0.0
+		fire_req = _controls.fire
+		aim_in = _controls.aim(max_tilt) * facing
+	elif Game.autopilot:
 		var ap := _autopilot(delta)
 		if level.courier:
 			ap = level.courier.steer_bot(self, ap)
@@ -212,13 +251,18 @@ func _physics_process(delta: float) -> void:
 	var raised := furled and not is_nan(aim_in)
 	aim = move_toward(aim, 1.0 if raised else 0.0, delta / AIM_RAISE_S)
 	var tilt_to := tl * max_tilt if open > 0.0 else (aim_in if raised else 0.0)
-	tilt = move_toward(tilt, tilt_to, Tun.f("umbrella_tilt_speed") * delta)
+	if duel_slot < 0:
+		tilt = move_toward(tilt, tilt_to, Tun.f("umbrella_tilt_speed") * delta)
+	else:
+		# The lean is kept toward the same side of the street while he turns round under it.
+		_tilt_world = move_toward(_tilt_world, tilt_to * facing, Tun.f("umbrella_tilt_speed") * delta)
+		tilt = _tilt_world * cos(rotation.y)
 
 	gun.step(delta, fire_req and (open > 0.0 or aim >= AIM_READY and absf(tilt - tilt_to) < 0.15))
 
 	# --- stop -------------------------------------------------------------------------------
 	_wall_x = INF
-	for c in level.cars:
+	for c in (level.cars if duel_slot < 0 else []):
 		if is_instance_valid(c):
 			_wall_x = minf(_wall_x, c.wall_for(position.x))
 	var held := position.x + speed * delta >= _wall_x
@@ -226,7 +270,7 @@ func _physics_process(delta: float) -> void:
 		state = State.STOPPED if stop_req or held else State.WALK
 
 	# --- stamina ----------------------------------------------------------------------------
-	var wind := _wind()
+	var wind := _wind() * facing   # + behind him
 	hurry = h if (not exhausted and stamina > 0.0 and state == State.WALK) else 0.0
 	var drain := 0.0
 	if open > 0.0 and state != State.STOPPED:   # holding it up while standing still is free
@@ -242,7 +286,7 @@ func _physics_process(delta: float) -> void:
 	var push: float = level.gust_push(position.x, level.elapsed) * open
 	if push != 0.0:
 		drain += Tun.f("stamina_drain_gust") * absf(push) * Game.umbrella_drain_mult()
-	var shove := push * Game.jet_shove_mult()
+	var shove := push * Game.jet_shove_mult() * facing
 	var buffet := 0.8 + 0.2 * sin(level.elapsed * 8.3) * sin(level.elapsed * 3.1 + 0.6)
 	gust_kick = move_toward(gust_kick, shove * Tun.f("gust_shove") * buffet, 2.5 * delta)
 	gust_droop = move_toward(gust_droop, absf(shove) * GUST_DROOP, 1.5 * delta)
@@ -271,7 +315,10 @@ func _physics_process(delta: float) -> void:
 		target *= 0.85
 	if state == State.STOPPED:
 		target = 0.0
-	speed = move_toward(speed, target, Tun.f("speed_response") * delta)
+	if duel_slot >= 0:
+		_duel_walk(target, delta)
+	else:
+		speed = move_toward(speed, target, Tun.f("speed_response") * delta)
 	if held:
 		speed = 0.0
 		position.x = _wall_x
@@ -310,16 +357,64 @@ func _physics_process(delta: float) -> void:
 		fail(_hit_cause if level.elapsed - _hit_t < HIT_BLAME_S else &"wet")
 		return
 	_prev_x = position.x
-	if position.x >= level.end_x:
+	if duel_slot < 0 and position.x >= level.end_x:
 		_begin_entering()
+
+
+## A deathmatch player's walk: the stick's push (signed along X) at the speed the campaign's rules
+## give `target`. Walking back the way he came he slows to a stop, turns round, then sets off.
+func _duel_walk(target: float, delta: float) -> void:
+	var want := signf(_controls.walk)
+	if want != 0.0 and want != facing and absf(_vel) < 0.05:
+		facing = want
+	rotation.y = move_toward(rotation.y, _facing_rotation(), TURN_SPEED * delta)
+	var b := duel_bounds()
+	var blocked := position.x >= b.y and facing > 0.0 or position.x <= b.x and facing < 0.0
+	var go := want == facing and cos(rotation.y) * facing >= TURN_READY and not blocked
+	_vel = move_toward(_vel, facing * target * absf(_controls.walk) if go else 0.0, Tun.f("speed_response") * delta)
+	if blocked:
+		_vel = 0.0
+	speed = absf(_vel)
+
+
+## The stretch of street a deathmatch player is held within: x from .x to .y.
+func duel_bounds() -> Vector2:
+	return Vector2(DUEL_EDGE, level.end_x)
+
+
+## rotation.y for `facing`: he turns between the two through facing the camera (-PI/2).
+func _facing_rotation() -> float:
+	return 0.0 if facing > 0.0 else -PI
+
+
+## Faces `dir` (+1 toward +X) at once.
+func _face(dir: float) -> void:
+	facing = signf(dir)
+	rotation.y = _facing_rotation()
+	tilt = _tilt_world * facing
+
+
+## The two deathmatch players start facing each other, wherever the level placed them.
+func _face_opponent() -> void:
+	_faced = true
+	for b in WetBody.of_level(level):
+		if b != self and b is Player and b.duel_slot >= 0 and absf(b.position.x - position.x) > 0.01:
+			_face(signf(b.position.x - position.x))
 
 
 func _process(delta: float) -> void:
 	if visual == null:
 		return
 	if state == State.WALK or state == State.STOPPED:
-		position.x = minf(position.x + speed * delta, _wall_x)
+		if duel_slot >= 0:
+			var b := duel_bounds()
+			position.x = clampf(position.x + _vel * delta, b.x, b.y)
+		else:
+			position.x = minf(position.x + speed * delta, _wall_x)
 		position.y = level.ground_y(position.x)
+	if duel_slot >= 0:
+		_fill.global_position = global_position + Vector3(0.35 * facing, 1.15, 1.7)
+		_rim.global_position = global_position + Vector3(-0.72 * facing, 2.3, -0.82)
 	visual.set_motion(speed, run_amount)
 	visual.set_stopped(state == State.STOPPED or (state == State.DONE))
 	if visual.has_method("set_winded"):
@@ -598,9 +693,9 @@ func _wash_threat(horizon: float) -> bool:
 func _check_puddles() -> void:
 	for p in level.puddles:
 		var x0: float = p[0]
-		if _prev_x < x0 and position.x >= x0:
+		if _prev_x < x0 and position.x >= x0 or duel_slot >= 0 and _prev_x >= x0 and position.x < x0:
 			stats["puddles"] += 1
-			puddle_stepped.emit(global_position + Vector3(0.2, 0, 0), run_amount > 0.45)
+			puddle_stepped.emit(global_position + Vector3(0.2 * facing, 0, 0), run_amount > 0.45)
 
 
 ## The splash is over: `total` reached him in all.
@@ -651,6 +746,7 @@ func fail(cause: StringName) -> void:
 
 func _defeat() -> void:
 	state = State.DEFEATED
+	trudge_dir = -facing
 	open = 0.0
 	_give_up()
 	defeated.emit()

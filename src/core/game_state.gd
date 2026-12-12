@@ -15,6 +15,8 @@ var branch: Dictionary = {}         # id -> "" (the start node) / "left" / "righ
 var runs: Dictionary = {}           # direction ("" while undecided) -> Run, every run in the save
 var run: Run                        # the active run; a fresh unsaved one when there are no runs
 var current_level := ""             # level being played
+var deathmatch := false             # local match, independent of the active run
+var pick_duel_street := false       # return directly to the street picker after a match
 var map_pick := ""                  # street last picked on the map; only finishing that one moves the run there
 var save_path := "user://save.json"
 var autopilot := false              # bot plays (testing)
@@ -92,6 +94,7 @@ func _ready() -> void:
 			_shot_dir = a.substr(11)
 		if a.begins_with("--profile="):
 			add_child(preload("res://src/core/perf_probe.gd").new())
+	deathmatch = args.has("--deathmatch") and current_level != ""
 	load_game()   # after args: the autopilot must never read or write the player's save
 	apply_small_screen(args)
 	# Exported builds follow the setting; editor runs (screenshots, bots) stay windowed.
@@ -140,7 +143,7 @@ func apply_fullscreen(on: bool) -> void:
 func _jump_to_level() -> void:
 	var cs := get_tree().current_scene
 	if cs and cs.scene_file_path == "res://src/ui/main_menu.tscn":
-		play_level(current_level)
+		_load_street(current_level, false, deathmatch)
 
 
 # --- debug screenshots: --shots=1.0,2.5 --shot-dir=/abs/path (quits after the last) ----------
@@ -395,7 +398,9 @@ func gun_pressure_mult(level := -1) -> float:
 
 
 func _lvl(u: StringName, level: int) -> int:
-	return upgrade_level(u) if level < 0 else level
+	if level >= 0:
+		return level
+	return 0 if deathmatch else upgrade_level(u)
 
 
 # --- scoring ------------------------------------------------------------------
@@ -531,9 +536,18 @@ func reset_progress() -> void:
 ## Loads a level. With `from_checkpoint` it keeps `checkpoint` for the new Level to restore; any other
 ## way in (restart, the map, the menu) starts the street over and forgets it.
 func play_level(id: String, from_checkpoint := false) -> void:
+	_load_street(id, from_checkpoint, false)
+
+
+func play_deathmatch(id: String) -> void:
+	_load_street(id, false, true)
+
+
+func _load_street(id: String, from_checkpoint: bool, duel: bool) -> void:
 	if _building:
 		return
-	resuming = from_checkpoint and checkpoint.get("id", "") == id
+	deathmatch = duel
+	resuming = not duel and from_checkpoint and checkpoint.get("id", "") == id
 	if resuming:
 		checkpoint_restarts += 1
 		checkpoint["restarts"] = int(checkpoint.get("restarts", 0)) + 1   # this segment's; a new snapshot starts at 0
@@ -643,7 +657,7 @@ func _show_loading(id: String) -> void:
 	var node: Dictionary = nodes.get(id, {})
 	var street := String(node.get("name", ""))
 	(_loading.get_node("ColorRect/Label") as Label).text = ("Walking to %s…" % street) if street != "" else "Loading…"
-	(_loading.get_node("ColorRect/Line") as Label).text = String(node.get("load", ""))
+	(_loading.get_node("ColorRect/Line") as Label).text = "First to 100% wet loses." if deathmatch else String(node.get("load", ""))
 	_loading.visible = true
 
 
@@ -656,6 +670,8 @@ func hide_loading() -> void:
 ## Scenes a level needs at startup: loaded on threads by play_level while the street builds.
 func _level_scenes() -> PackedStringArray:
 	var out := PackedStringArray(["res://src/level/level.tscn", Player.CHARACTER_SCENE])
+	if deathmatch:
+		return out
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/pedestrians/peds.json"))
 	if d is Array:
 		for p in d:
@@ -667,6 +683,7 @@ func _level_scenes() -> PackedStringArray:
 func goto_map() -> void:
 	if _building:
 		return
+	deathmatch = false
 	checkpoint = {}
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://src/ui/map_screen.tscn")
@@ -692,9 +709,11 @@ func open_feedback() -> String:
 	return "Link copied"
 
 
-func goto_menu() -> void:
+func goto_menu(choose_street := false) -> void:
 	if _building:
 		return
+	deathmatch = false
+	pick_duel_street = choose_street
 	checkpoint = {}
 	map_pick = ""
 	get_tree().paused = false
