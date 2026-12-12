@@ -7,9 +7,11 @@ extends RefCounted
 ##   pad:       left stick walk, right stick aim / tilt, RT open, LT hurry, RB fire
 ##   keys, P1:  A / D walk, Q / E aim, Space open, Shift hurry, F fire
 ##   keys, P2:  ← / → walk, J / L aim, I open, K hurry, O fire
-## The first two pads connected are the players' pads, in slot order. A slot keeps its pad while it
-## stays connected; one whose pad went away takes the next free pad to connect (Godot hands a
-## reconnected pad its old id back when it is free), and plays on its keyboard set meanwhile.
+## Each slot plays with the device seated in it on the join screen (`seats`): one gamepad, or one of
+## the two keyboard sets. A slot left AUTO (no join screen: tests, --deathmatch) has both its own key
+## set and a pad: the first two pads connected, in slot order. Such a slot keeps its pad while it stays
+## connected; one whose pad went away takes the next free pad to connect (Godot hands a reconnected
+## pad its old id back when it is free), and plays on its keyboard set meanwhile.
 
 const STICK_DEADZONE := 0.15
 const TRIGGER_DEADZONE := 0.08
@@ -21,6 +23,12 @@ const KEYS: Array[Dictionary] = [
 	{"left": KEY_LEFT, "right": KEY_RIGHT, "aim_left": KEY_J, "aim_right": KEY_L, "open": KEY_I, "hurry": KEY_K, "fire": KEY_O},
 ]
 
+## Seat values: a gamepad's device id (>= 0), or one of these.
+const AUTO := -1                 # the slot's own key set and an automatically assigned pad
+const KEYS_LEFT := -2            # the left key set (A / D, Space ...) only
+const KEYS_RIGHT := -3           # the right key set (← / →, I ...) only
+
+static var seats: Array[int] = [AUTO, AUTO]
 static var _pads: Array[int] = [-1, -1]
 
 var slot: int
@@ -40,6 +48,47 @@ var _eased := {}
 func _init(p_slot: int) -> void:
 	slot = p_slot
 	_keys = KEYS[p_slot]
+
+
+## What a seat value is called on screen.
+static func device_name(seat: int) -> String:
+	match seat:
+		KEYS_LEFT:
+			return "Keyboard  A / D"
+		KEYS_RIGHT:
+			return "Keyboard  ← / →"
+		AUTO:
+			return ""
+	var pad := Input.get_joy_name(seat)
+	return "Gamepad %d" % (seat + 1) + ("  ·  " + pad if pad != "" else "")
+
+
+## The device a join-screen press came from, and what it asked for: [seat value, action] with action
+## one of &"join" (A, Space for the left keys, Enter for the right), &"back" (B), &"left", &"right";
+## [] for anything else. Moves come from the D-pad and arrow / A D keys; stick moves are handled by
+## the caller, which has to latch them.
+static func join_event(event: InputEvent) -> Array:
+	var b := event as InputEventJoypadButton
+	if b and b.pressed:
+		var act: StringName = {JOY_BUTTON_A: &"join", JOY_BUTTON_START: &"join", JOY_BUTTON_B: &"back",
+			JOY_BUTTON_DPAD_LEFT: &"left", JOY_BUTTON_DPAD_RIGHT: &"right"}.get(b.button_index, &"")
+		return [b.device, act] if act != &"" else []
+	var k := event as InputEventKey
+	if k and k.pressed and not k.echo:
+		match k.physical_keycode:
+			KEY_SPACE:
+				return [KEYS_LEFT, &"join"]
+			KEY_A:
+				return [KEYS_LEFT, &"left"]
+			KEY_D:
+				return [KEYS_LEFT, &"right"]
+			KEY_ENTER, KEY_KP_ENTER:
+				return [KEYS_RIGHT, &"join"]
+			KEY_LEFT:
+				return [KEYS_RIGHT, &"left"]
+			KEY_RIGHT:
+				return [KEYS_RIGHT, &"right"]
+	return []
 
 
 ## The pad (device id) each slot plays with after `connected` changes: a slot keeps a pad that is
@@ -64,8 +113,10 @@ static func pad_for(s: int) -> int:
 
 ## Reads this slot's controls; `pad` overrides its assigned pad (tests drive synthetic devices).
 func poll(delta: float, pad := -2) -> void:
+	var seat := seats[slot]
+	_keys = KEYS[slot] if seat == AUTO else (KEYS[KEYS_LEFT - seat] if seat < AUTO else {})
 	if pad == -2:
-		pad = pad_for(slot)
+		pad = pad_for(slot) if seat == AUTO else maxi(seat, -1)
 	var stick_x := _stick(pad, JOY_AXIS_LEFT_X)
 	var keys_x := _ease(&"walk", _axis_keys(&"left", &"right"), delta)
 	walk = stick_x if absf(stick_x) > absf(keys_x) else keys_x
@@ -93,7 +144,7 @@ func aim(max_tilt: float) -> float:
 
 
 func _down(key: StringName) -> float:
-	return 1.0 if Input.is_physical_key_pressed(_keys[key]) else 0.0
+	return 1.0 if _keys.has(key) and Input.is_physical_key_pressed(_keys[key]) else 0.0
 
 
 func _axis_keys(neg: StringName, pos: StringName) -> float:

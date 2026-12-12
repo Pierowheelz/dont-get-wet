@@ -111,7 +111,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--page="):
 			page = a.trim_prefix("--page=")
-	var pages := {"settings": _settings, "replay": _replay_list, "credits": _credits, "deathmatch": _deathmatch}
+	var pages := {"settings": _settings, "replay": _replay_list, "credits": _credits, "deathmatch": _deathmatch,
+		"join": _duel_join}
 	pages.get(page, _main_buttons).call()
 	if GraphicsCheck.should_run():
 		var check := GraphicsCheck.new()
@@ -319,7 +320,7 @@ func _main_buttons() -> void:
 		first = _slots()
 	if Game.map_order().any(func(id: String) -> bool: return Game.replay_run(id) != null):
 		_btn("Replay a street", _replay_list)
-	_btn("Local deathmatch", _deathmatch)
+	_btn("Local deathmatch", _duel_join)
 	_btn("Settings", _settings)
 	_btn("Credits", _credits)
 	var quit := _btn("Quit", func() -> void: get_tree().quit(), &"", &"ui_back")
@@ -407,6 +408,19 @@ func _leave(cb: Callable, stop_music: bool) -> void:
 	tw.tween_callback(cb)
 
 
+## Who plays which side, before the street. See DuelJoin.
+func _duel_join() -> void:
+	_clear("join")
+	var join := preload("res://src/ui/duel_join.gd").new()
+	join.sound = _sound
+	join.started.connect(_deathmatch)
+	join.cancelled.connect(func() -> void:
+		_sound.play(&"ui_back")
+		_main_buttons())
+	_page.add_child(join)
+	_animate_page()
+
+
 func _deathmatch() -> void:
 	_clear("deathmatch")
 	_page.add_child(UIStyle.label("LOCAL DEATHMATCH   /   PICK A STREET", &"HeaderSmall", 0, UIStyle.AMBER))
@@ -426,7 +440,7 @@ func _deathmatch() -> void:
 		b.custom_minimum_size = Vector2(320, 64)
 		if id == pick:
 			b.grab_focus.call_deferred()
-	_btn("Back", _main_buttons, &"SmallButton", &"ui_back", grid).custom_minimum_size = Vector2(320, 64)
+	_btn("Back", _duel_join, &"SmallButton", &"ui_back", grid).custom_minimum_size = Vector2(320, 64)
 
 	var card := PanelContainer.new()
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -442,12 +456,16 @@ func _deathmatch() -> void:
 	keys.add_theme_constant_override("h_separation", 32)
 	keys.add_theme_constant_override("v_separation", 8)
 	guide.add_child(keys)
-	for line: Array in [["", "GAMEPAD", "P1", "P2"], ["Walk", "Left stick", "A / D", "← / →"],
+	for line: Array in [["", "GAMEPAD", "LEFT KEYS", "RIGHT KEYS"], ["Walk", "Left stick", "A / D", "← / →"],
 			["Aim / tilt", "Right stick", "Q / E", "J / L"], ["Umbrella", "RT", "Space", "I"],
 			["Hurry", "LT", "Shift", "K"], ["Fire", "RB", "F", "O"]]:
 		for col in line.size():
-			var color: Color = [UIStyle.CREAM, UIStyle.CREAM, UIStyle.RAIN, UIStyle.AMBER][col]
-			keys.add_child(UIStyle.label(line[col], &"BodyLabel", 24, color))
+			keys.add_child(UIStyle.label(line[col], &"BodyLabel", 24, UIStyle.CREAM if col > 0 else UIStyle.MUTED))
+	guide.add_child(HSeparator.new())
+	for i in 2:
+		var who := DuelInput.device_name(DuelInput.seats[i])
+		guide.add_child(UIStyle.label("P%d   %s" % [i + 1, who if who != "" else "own keys or the next gamepad"],
+			&"BodyLabel", 24, [UIStyle.RAIN, UIStyle.AMBER][i]))
 	_animate_page()
 
 
@@ -688,4 +706,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_sound.play(&"ui_back")
 		if _page_name == "settings":
 			Game.save_game()
-		_main_buttons()
+		if _page_name == "deathmatch":
+			_duel_join()
+		else:
+			_main_buttons()

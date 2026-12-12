@@ -84,8 +84,10 @@ Touch screens get on-screen controls.
 
 ## Local deathmatch
 
-Choose **Local deathmatch** on the title screen and pick any built street. Two players start
-near opposite edges of the same view, halfway down the street. Walk apart to zoom out and
+Choose **Local deathmatch** on the title screen. Each player joins with their own device: A on a
+gamepad, Space on the left keys or Enter on the right keys. Move left or right to pick Player 1 or
+Player 2, then pick any built street. Both players start under cover near opposite edges of the
+same view, about halfway down the street. Walk apart to zoom out and
 split the screen. Come together to share one view again. If you cross, the leftmost player
 gets the left half when the screen splits again.
 
@@ -94,7 +96,7 @@ and fire at close range. Hold it open in the rain to refill, or stand under a gu
 faster refill. Rain and passing trains can soak either player. Traffic and scripted encounters
 sit this one out. Both players use the same base equipment, and matches leave your runs alone.
 
-| Action | Each gamepad | P1 keyboard | P2 keyboard |
+| Action | Gamepad | Left keys | Right keys |
 |---|---|---|---|
 | Walk left or right | Left stick | A / D | ← / → |
 | Aim or tilt | Right stick | Q / E | J / L |
