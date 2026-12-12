@@ -7,9 +7,10 @@ helicopters to the airport come in low over the skyway, and their rotor wash dri
 it: umbrella up, upright, whatever cover you're under. The camera sits further back so the towers
 read at their size.
 
-Fairweather, the man in the yellow slicker, steps out of the travel bureau early on. Tail him under
-the skyway (keep him in frame, stay out of his glance, hide your face when he looks round) until he
-goes in at the terminal. Then his men are waiting for you under the skyway, a helicopter hangs over
+Fairweather, the man in the yellow slicker, steps out of the travel bureau early on. Tail him along
+the skyway and out into the rain where it breaks (keep him in frame, stay out of his glance, hide
+your face when he looks round), with a shuttle leaving over the skyway, until he goes in at the
+terminal. Then his men are waiting for you under the skyway, a helicopter hangs over
 it, cars come up behind you on Airport Road, and his own helicopter passes over as you reach the
 hotel. Every car crossing has skyway over its approach (tilting forward for the splash bares the
 back), and every downpipe stands well clear of the men (bracing for a jet under a stream soaks you).
@@ -66,7 +67,8 @@ plaza("plaza2", 4)
 tower("tower4a", 5, floors=16)
 tower("tower4", 6, floors=18)
 s.xing("jetway", 9, car=True)
-# 3. The tail: Fairweather out of the travel bureau, under the long skyway over Concourse Avenue
+# 3. The tail: Fairweather out of the travel bureau; the skyway breaks at Concourse Avenue and again
+#    before the camera shop, so keeping your distance means waiting in the open
 lobby("bureau", 8, "TRAVEL BUREAU", floors=16)
 tower("tower5", 8, floors=20)
 lobby("jewels", 6, "JEWELLERS", floors=14)
@@ -123,21 +125,26 @@ tower("tower20", 8, floors=24)
 s.door("inn")
 
 s.skyway("meridian", "tower3")
-s.skyway("tower4a", "tower9")
+s.skyway("tower4a", "tower6")
+s.skyway("tickets", "lounge")
+s.skyway("cameras", "tower9")
 s.skyway("tower10", "terminal")
 s.skyway("tower13", "tower15")
 s.skyway("gifts", "tower16b")
 s.skyway("tower17", "bags")
 s.skyway("tower19", "tower20")
 
-# The helicopters: one to learn on under the first skyway; one coming in to land on the terminal as
+# The helicopters: one to learn on under the first skyway; one leaving the terminal over the tail,
+# whose wash wants the canopy up just when he may look round; one coming in to land on the terminal as
 # Fairweather goes in; one that hangs over the skyway past his men; his own at the hotel.
 s.helicopter(s.start("tower1"), dir=-1)
+s.helicopter(s.start("cameras"), dir=-1)
 s.helicopter(s.start("terminal"), dir=-1)
 s.helicopter(s.start("tower15") + 2.0, dir=1, hover_x=s.mid("tower16"), hover_s=2.0)
 s.helicopter(s.start("tower19"), dir=1)
 
-s.courier(appear_x=s.mid("bureau"), door_x=s.mid("terminal"), look="slicker", stops=[
+TERMINAL_DOOR = s.start("terminal") + 3.0   # the revolving door: he goes in through it
+s.courier(appear_x=s.mid("bureau"), door_x=TERMINAL_DOOR, look="slicker", stops=[
     (s.mid("jewels") - 0.5, 3.5),
     (s.mid("lounge"), 3.0),
     (s.mid("cameras"), 2.5),
@@ -158,6 +165,7 @@ for t in ["pipe1", "pipe2", "pipe3", "pipe4", "pipe5"]:
 s.feature("puddle", s.mid("plaza1"), w=1.0)
 s.feature("puddle", s.mid("plaza2"), w=1.2)
 s.feature("puddle", s.start("jetway") + 1.2, w=1.4, deep=True)
+s.feature("puddle", s.start("concourse") + 1.2, w=1.4, deep=True)
 s.feature("puddle", s.start("runway") + 1.2, w=1.4, deep=True)
 s.feature("puddle", s.mid("plaza4b"), w=1.2)
 s.feature("puddle", s.mid("plaza5"), w=1.4)
@@ -168,7 +176,7 @@ s.hint(s.mid("terminal") + 3.0, "He's gone in. They'll have seen you come.", 4.0
 s.hint(s.start("tower19") + 2.0, "That's his helicopter.", 3.5)
 
 s.prop("revolving_door", s.start("bank") + 2.2)
-s.prop("revolving_door", s.start("terminal") + 3.0)
+s.prop("revolving_door", TERMINAL_DOOR)
 s.prop("revolving_door", s.start("hotel_lobby") + 5.5)
 s.prop("bench", s.mid("tower2"))
 s.prop("newspaper_box_b", s.start("news") + 0.8)
@@ -197,9 +205,11 @@ s.set_piece("The Concourse", s.start("plaza1"), s.end("jetway"),
             "the skyway breaks off for short gaps and a downpipe, then carries on over Jetway Street, "
             "whose car comes at a walker under cover")
 s.set_piece("Tailing Fairweather", s.start("bureau"), s.end("terminal"),
-            "the man in the yellow slicker steps out of the travel bureau and walks to the terminal "
-            "under the skyway, stopping at four windows: keep him in frame, out of his glance, hide your "
-            "face when he looks round; two plazas in the rain, and Runway Street")
+            "the man in the yellow slicker steps out of the travel bureau and walks to the terminal, "
+            "stopping at four windows: keep him in frame, out of his glance, hide your face when he "
+            "looks round; the skyway breaks at Concourse Avenue, before the camera shop and at two "
+            "plazas, so hanging back means waiting in the rain; a shuttle leaves the terminal over the "
+            "skyway mid-tail, and Runway Street")
 s.set_piece("At the terminal door", s.start("tower12"), s.end("pipe2"),
             "a helicopter coming in to land on the terminal roof as he goes in: umbrella up for the wash")
 s.set_piece("His Men", s.start("tower13"), s.end("pipe3"),

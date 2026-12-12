@@ -151,7 +151,7 @@ moving toward the country thins out buildings.
 
 The downtown air terminal: jet-age glass towers and an enclosed glass skyway over the pavement, seen
 from further back (the street's `camera`) so the towers read at their size. From here on the rain
-stops being the umbrella's main job: at least 60% of the street is under cover (88% as built). The
+stops being the umbrella's main job: at least 60% of the street is under cover (84% as built; the skyway breaks along the tail, so hanging back means waiting in the rain). The
 umbrella is for the airport helicopters' rotor wash, which drives the rain in under any cover where it
 passes (held up and upright), for Fairweather's glances while you tail him (tilted fully forward to
 hide your face), for his men's jets and the drive-bys (tilted at the shot), and for the shot itself.

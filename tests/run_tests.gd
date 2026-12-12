@@ -894,6 +894,16 @@ func _test_courier() -> void:
 		"resuming at x %.1f: he's already walking, %.1f m ahead, with the stop behind spent" % [lv.player.position.x, c.position.x - lv.player.position.x])
 	await _drop_street(lv)
 
+	# A resume where he would already be going in at his door: he has gone in, and never shows.
+	Game.debug_resume_cp = 0
+	lv = await _street_with({"courier": {"appear_x": 30.0, "door_x": 72.0, "stops": []}})
+	Game.debug_resume_cp = -1
+	c = lv.courier
+	await _frames(10)
+	check(c.phase == c.Phase.INSIDE and not c.visible and not c.tailing(),
+		"resuming at x %.1f, %.1f m short of his door: he has gone in (%s)" % [lv.player.position.x, 72.0 - lv.player.position.x, c.Phase.keys()[c.phase]])
+	await _drop_street(lv)
+
 
 ## The fatal look can come while he faces a shop window: he turns the short way to the walker and is
 ## facing him before the glint.
@@ -2723,7 +2733,7 @@ func _test_helicopters() -> void:
 
 ## The street itself: seventh from Main Street toward the city, so armed; it opens once Rocket Row is
 ## walked; it is played from further back; most of it is under cover; and every set piece is on it:
-## the skyways, four helicopters, Fairweather in his slicker, his three men and two drive-bys.
+## the skyways, five helicopters, Fairweather in his slicker, his three men and two drive-bys.
 func _test_skyway_terminal() -> void:
 	Game.current_level = "skyway_terminal"
 	if is_instance_valid(level):
@@ -2753,11 +2763,30 @@ func _test_skyway_terminal() -> void:
 		covered += 1 if under else 0
 		x += 0.1
 	check(float(covered) / n >= 0.6, "at least 60%% of the street is under cover: %.0f%%" % (100.0 * covered / n))
-	check(level.helicopters != null and level.helicopters.entries.size() == 4
+	check(level.helicopters != null and level.helicopters.entries.size() == 5
 		and level.helicopters.entries.any(func(e: Dictionary) -> bool: return not is_nan(float(e["hover_x"]))),
-		"four helicopters, one of them hovering")
-	check(level.courier != null and level.courier.slicker and float(d["courier"]["door_x"]) < level.end_x - 50.0,
-		"Fairweather in his slicker, going in at the terminal well short of the hotel")
+		"five helicopters, one of them hovering")
+	var door_x := float(d["courier"]["door_x"])
+	check(level.courier != null and level.courier.slicker and door_x < level.end_x - 50.0
+		and d["props"].any(func(pr: Dictionary) -> bool: return pr["id"] == "revolving_door" and is_equal_approx(float(pr["x"]), door_x)),
+		"Fairweather in his slicker, going in at the terminal's revolving door, well short of the hotel")
+	# The tail is out in the rain in places: hanging back costs something.
+	var tail_open := 0.0
+	x = float(d["courier"]["appear_x"])
+	while x < door_x:
+		if not d["skyways"].any(func(s: Dictionary) -> bool: return x >= float(s["x0"]) and x < float(s["x1"])):
+			tail_open += 0.1
+		x += 0.1
+	check(tail_open >= 20.0, "the tail crosses open sky, not one long skyway: %.1f m" % tail_open)
+	# The passengers in the galleries are the street's passers-by, not stand-ins.
+	var walkers := level.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool:
+		return n.get_script() == preload("res://src/level/skyway_walkers.gd"))
+	var peds: Array = []
+	for w: Node in walkers:
+		peds.append_array(w.get_children())
+	check(not peds.is_empty() and peds.all(func(n: Node) -> bool:
+		return n.has_method("set_walking") and n.get("umbrella") == false),
+		"%d passengers walk the galleries, each a passer-by model, umbrella left behind" % peds.size())
 	check(level.henchmen != null and level.henchmen.men.size() == 3 and level.drive_bys != null,
 		"three of his men and the drive-bys")
 	# Every downpipe stands clear of every man's reach, so a walker bracing for a jet is never in a stream.

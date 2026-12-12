@@ -14,7 +14,7 @@
  "set_pieces": [
   {"name": "Terminal Approach", "x0": 0.0, "x1": 44.0, "teaches": "the first skyway, dry underfoot with the wider camera; the first helicopter comes in low from ahead and its rotor wash drives the rain in under the skyway: umbrella up, upright"},
   {"name": "The Concourse", "x0": 44.0, "x1": 84.5, "teaches": "the skyway breaks off for short gaps and a downpipe, then carries on over Jetway Street, whose car comes at a walker under cover"},
-  {"name": "Tailing Fairweather", "x0": 84.5, "x1": 231.5, "teaches": "the man in the yellow slicker steps out of the travel bureau and walks to the terminal under the skyway, stopping at four windows: keep him in frame, out of his glance, hide your face when he looks round; two plazas in the rain, and Runway Street"},
+  {"name": "Tailing Fairweather", "x0": 84.5, "x1": 231.5, "teaches": "the man in the yellow slicker steps out of the travel bureau and walks to the terminal, stopping at four windows: keep him in frame, out of his glance, hide your face when he looks round; the skyway breaks at Concourse Avenue, before the camera shop and at two plazas, so hanging back means waiting in the rain; a shuttle leaves the terminal over the skyway mid-tail, and Runway Street"},
   {"name": "At the terminal door", "x0": 213.5, "x1": 233.0, "teaches": "a helicopter coming in to land on the terminal roof as he goes in: umbrella up for the wash"},
   {"name": "His Men", "x0": 233.0, "x1": 268.5, "teaches": "two men posted under the skyway, downpipes before and after them to refill the shot"},
   {"name": "The Hover", "x0": 268.5, "x1": 298.0, "teaches": "a helicopter overtakes and hangs over the skyway: hold the canopy up through the wash until it flies on (the canopy fights the downdraught: stamina drains even standing)"},
@@ -93,6 +93,7 @@
   {"type": "gutter", "x": 54.75},
   {"type": "puddle", "x": 62.5, "w": 1.2},
   {"type": "puddle", "x": 76.7, "w": 1.4, "deep": true},
+  {"type": "puddle", "x": 113.7, "w": 1.4, "deep": true},
   {"type": "puddle", "x": 199.7, "w": 1.4, "deep": true},
   {"type": "gutter", "x": 232.25},
   {"type": "gutter", "x": 267.75},
@@ -139,7 +140,7 @@
   {"x": 315.5},
   {"x": 328.5}
  ],
- "courier": {"appear_x": 88.5, "door_x": 225.5, "stops": [{"x": 103.0, "dur": 3.5}, {"x": 141.5, "dur": 3.0}, {"x": 153.5, "dur": 2.5}, {"x": 187.5, "dur": 4.0}], "look": "slicker"},
+ "courier": {"appear_x": 88.5, "door_x": 222.5, "stops": [{"x": 103.0, "dur": 3.5}, {"x": 141.5, "dur": 3.0}, {"x": 153.5, "dur": 2.5}, {"x": 187.5, "dur": 4.0}], "look": "slicker"},
  "henchmen": [
   {"x": 244.0},
   {"x": 255.0},
@@ -147,7 +148,9 @@
  ],
  "skyways": [
   {"x0": 0.0, "x1": 44.0},
-  {"x0": 64.5, "x1": 164.5},
+  {"x0": 64.5, "x1": 112.5},
+  {"x0": 122.5, "x1": 144.5},
+  {"x0": 150.5, "x1": 164.5},
   {"x0": 178.5, "x1": 231.5},
   {"x0": 233.0, "x1": 267.0},
   {"x0": 268.5, "x1": 296.5},
@@ -156,6 +159,7 @@
  ],
  "helicopters": [
   {"x": 16.0, "dir": -1},
+  {"x": 150.5, "dir": -1},
   {"x": 219.5, "dir": -1},
   {"x": 263.0, "dir": 1, "hover_x": 278.5, "hover_s": 2.0},
   {"x": 375.5, "dir": 1}

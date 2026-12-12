@@ -12,7 +12,7 @@ extends RefCounted
 ## out from FRONT_Z at the foot to TOP_Z at GLASS_TOP between slim mullions, a chrome handrail behind
 ## it; and a thin white roof plate with a tapered eave, a row of glowing saucers in its ceiling.
 ## There is no back wall: the towers' first floors and the lobbies' upper halves show through the
-## gallery (over a side street the back is glazed too), and passengers walk it in coats of all colours.
+## gallery (over a side street the back is glazed too), and passengers walk it.
 ## Slim tapered columns stand under its front edge every COLUMN_EVERY m or less, never in a side
 ## street's road, and clear of the kerb props. Runs inside LevelBuilder.build: it only adds nodes.
 
@@ -30,6 +30,7 @@ const COLUMN_CLEAR := 0.6    # from a side street's kerb and from a kerb prop
 const MULLION_EVERY := 1.6
 const LIGHT_EVERY := 7.0     # a downlight (and a spot onto the pavement) under the soffit
 const SAUCER_EVERY := 2.4    # between the glowing saucers in the ceiling
+const GLOW := 0.25           # the passengers' glow, so they read through the glass at night
 const KERB_PROPS := ["lamp_post", "hydrant", "parking_meter", "street_sign", "mailbox", "trash_can",
 	"newspaper_box", "newspaper_box_b", "phone_booth", "bollard"]
 
@@ -255,80 +256,45 @@ func _add_glass(mesh: Mesh) -> void:
 	b.root.add_child(mi)
 
 
-## A passenger's cloth: its colour, glowing a little so it carries through the tinted glass at night.
-func _cloth(key: String, col: Color) -> StandardMaterial3D:
-	var m := b._mat("skyway_cloth_" + key, col, 0.85)
-	m.emission_enabled = true
-	m.emission = col
-	m.emission_energy_multiplier = 0.4
-	return m
-
-
-## A few people walking the gallery: coats and frocks in the colours of the day, hats, a case in hand.
+## A few people walking the gallery: the street's own passers-by (peds.json), indoors, so no umbrella.
 func _passengers(x0: float, x1: float) -> void:
 	var n := int((x1 - x0) / 9.0)
-	if n <= 0:
+	var scenes := _passenger_scenes()
+	if n <= 0 or scenes.is_empty():
 		return
 	var node := Node3D.new()
 	node.set_script(load("res://src/level/skyway_walkers.gd"))
 	b.root.add_child(node)
-	var coats := [Color(0.62, 0.5, 0.33), Color(0.13, 0.17, 0.34), Color(0.58, 0.12, 0.1), Color(0.42, 0.42, 0.45),
-		Color(0.1, 0.38, 0.4), Color(0.8, 0.74, 0.58), Color(0.72, 0.5, 0.12)]
-	var dark := _cloth("dark", Color(0.07, 0.07, 0.09))
-	var skin := _cloth("skin", Color(0.74, 0.55, 0.43))
-	var body := CapsuleMesh.new()
-	body.radius = 0.2
-	body.height = 1.0
-	var legs := CapsuleMesh.new()
-	legs.radius = 0.13
-	legs.height = 0.95
-	var skirt := CylinderMesh.new()
-	skirt.top_radius = 0.16
-	skirt.bottom_radius = 0.3
-	skirt.height = 0.62
-	skirt.radial_segments = 10
-	skirt.rings = 1
-	var head := SphereMesh.new()
-	head.radius = 0.11
-	head.height = 0.24
-	var crown := CylinderMesh.new()
-	crown.top_radius = 0.1
-	crown.bottom_radius = 0.12
-	crown.height = 0.11
-	crown.radial_segments = 10
-	crown.rings = 1
-	var brim := CylinderMesh.new()
-	brim.top_radius = 0.19
-	brim.bottom_radius = 0.19
-	brim.height = 0.015
-	brim.radial_segments = 12
-	brim.rings = 1
 	for i in n:
 		var r := b._lot_hash(x0 + i * 9.0, "skyway_walker")
-		var coat := _cloth("coat_%d" % (r % coats.size()), coats[r % coats.size()])
-		var fig := Node3D.new()
-		var frock := r % 3 == 1
-		_part(fig, legs, skin if frock else dark, Vector3(0, 0.48, 0), Vector3(1.0, 1.0, 0.75))
-		_part(fig, body, coat, Vector3(0, 1.02, 0), Vector3(1.0, 1.0, 0.7))
-		if frock:
-			_part(fig, skirt, coat, Vector3(0, 0.72, 0), Vector3(1.0, 1.0, 0.8))
-		_part(fig, head, skin, Vector3(0.02, 1.62, 0), Vector3.ONE)
-		if r % 4 != 2:   # a hat: a trilby, or a pillbox in the frock's colour
-			_part(fig, crown, coat if frock else dark, Vector3(0.02, 1.74, 0), Vector3.ONE)
-			if not frock:
-				_part(fig, brim, dark, Vector3(0.03, 1.69, 0), Vector3.ONE)
-		if r % 2 == 0:   # a suitcase
-			b._box(Vector3(0.45, 0.32, 0.14), Vector3(0.05, 0.42, 0.26), _cloth("case", Color(0.4, 0.26, 0.14)), fig)
+		var fig: Node3D = scenes[r % scenes.size()].instantiate()
+		fig.set("umbrella", false)
+		fig.set("hunch", 0.0)
 		fig.position = Vector3(x0 + (i + 0.5) * (x1 - x0) / n, DECK_Y, 0.9 + float(r % 5) * 0.32)
 		node.add_child(fig)
-		node.call("add_walker", fig, x0 + 0.6, x1 - 0.6, (0.6 + float(r % 7) * 0.12) * (1.0 if r % 2 == 0 else -1.0))
+		fig.call("setup", r)
+		_glow(fig)
+		node.call("add_walker", fig, x0 + 0.6, x1 - 0.6, (0.7 + float(r % 7) * 0.1) * (1.0 if r % 2 == 0 else -1.0))
 
 
-func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scale: Vector3) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.position = pos
-	mi.scale = scale
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
+## The single passers-by from the pedestrians' manifest (not the couple under one umbrella).
+static func _passenger_scenes() -> Array:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(preload("res://src/level/pedestrians.gd").MANIFEST))
+	var out: Array = []
+	for p in (d if d is Array else []):
+		if p["kind"] == "walker" and p["id"] != "couple" and ResourceLoader.exists(p["scene"]):
+			out.append(load(p["scene"]))
+	return out
+
+
+## Their clothes and skin glow a little in their own colours, so they carry through the tinted glass.
+static func _glow(fig: Node3D) -> void:
+	for mi: MeshInstance3D in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.get_surface_override_material_count():
+			var m := mi.get_surface_override_material(i) as StandardMaterial3D
+			if m == null:
+				continue
+			m.emission_enabled = true
+			m.emission = m.albedo_color
+			m.emission_texture = m.albedo_texture
+			m.emission_energy_multiplier = GLOW

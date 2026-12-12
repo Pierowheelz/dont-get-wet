@@ -133,7 +133,11 @@ func _ready() -> void:
 	var px: float = level.player.position.x
 	if level.resumed:
 		suspicion = int(Game.checkpoint.get("courier", suspicion))
-	if px > appear_x - STEP_OUT_GAP:
+	if px + _resume_gap >= door_x - FINAL_M:
+		# Resumed (or started) where he would already be going in at his door: he has gone in.
+		_set_phase(Phase.INSIDE)
+		visible = false
+	elif px > appear_x - STEP_OUT_GAP:
 		# Resumed (or started) past his doorway: he is already on his way, just ahead.
 		position = Vector3(px + _resume_gap, level.ground_y(px + _resume_gap), LANE_Z)
 		phase = Phase.WALK
