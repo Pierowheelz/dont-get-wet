@@ -81,6 +81,12 @@ static func spawn_offset(lv: Level) -> float:
 	return l.span(l.depth0) * 0.5
 
 
+## How far apart the walkers stand when the shared view splits, at the current screen aspect.
+static func split_separation(lv: Level) -> float:
+	var l := Lens.new(lv, _aspect_of(lv.get_viewport()))
+	return l.span(l.depth(l.pull_max))
+
+
 static func _aspect_of(vp: Viewport) -> float:
 	var s := vp.get_visible_rect().size
 	return s.x / s.y if s.y > 0.0 else 16.0 / 9.0

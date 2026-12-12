@@ -3612,12 +3612,13 @@ func _test_deathmatch() -> void:
 	add_child(lv)
 	var p := lv.player
 	var q := lv.player2
-	var mid := lv.length * 0.5
-	var offset := DuelCamera.spawn_offset(lv)
+	var start := Vector2(p.position.x, q.position.x)
 	await _frames(5)
-	check(is_equal_approx(p.position.x, mid - offset) and is_equal_approx(q.position.x, mid + offset)
+	check(start == lv.duel_spawns() and p.position.x == start.x and q.position.x == start.y
 		and p.state == Player.State.STOPPED and q.state == Player.State.STOPPED,
-		"two idle sticks hold both players at opposite edges around mid-street")
+		"two idle sticks hold both players where they started")
+	check(p._rain_exposure() == 0.0 and q._rain_exposure() == 0.0 and absf((start.x + start.y) * 0.5 - lv.length * 0.5) < 10.0,
+		"both start under cover near the middle of the street (%.1f, %.1f)" % [start.x, start.y])
 	check(p.gun.armed and q.gun.armed and Game.gun_pressure_mult() == 1.0,
 		"both players start armed with equal base equipment even on Main Street")
 	check(not lv.duel_camera.split and lv.cars.is_empty() and lv.checkpoints.is_empty(),
@@ -3626,8 +3627,8 @@ func _test_deathmatch() -> void:
 	var width := get_viewport().get_visible_rect().size.x
 	var left_x := cam.screen_point(p).x / width
 	var right_x := cam.screen_point(q).x / width
-	check(left_x > 0.0 and left_x < 0.24 and right_x > 0.76 and right_x < 1.0,
-		"spawn points are near the screen edges (%.2f, %.2f)" % [left_x, right_x])
+	check(left_x > 0.0 and left_x < 0.4 and right_x > 0.6 and right_x < 1.0,
+		"both start on screen, either side of the middle (%.2f, %.2f)" % [left_x, right_x])
 	lv.hud._toggle_pause()
 	var clock := lv.elapsed
 	await _idle_frames(3)
@@ -3636,12 +3637,12 @@ func _test_deathmatch() -> void:
 	_key(KEY_D, true)
 	await _frames(20)
 	_key(KEY_D, false)
-	check(p.position.x > mid - offset and is_equal_approx(q.position.x, mid + offset),
+	check(p.position.x > start.x and q.position.x == start.y,
 		"player one moves without moving player two")
 	_key(KEY_LEFT, true)
 	await _frames(20)
 	_key(KEY_LEFT, false)
-	check(q.position.x < mid + offset, "player two can walk left independently")
+	check(q.position.x < start.y, "player two can walk left independently")
 	await _frames(21)
 	p.set_physics_process(false)
 	q.set_physics_process(false)
@@ -3692,6 +3693,7 @@ func _test_deathmatch() -> void:
 		check(lv.cars.is_empty() and not lv.attackers and not lv.helicopters and not lv.henchmen
 			and not lv.courier and not lv.drive_bys and not lv.runners and not lv.squalls
 			and lv.phones.is_empty() and WetBody.of_level(lv).size() == 2, "no player-triggered encounters on " + id)
+		check(lv.player._rain_exposure() == 0.0 and lv.player2._rain_exposure() == 0.0, "both start under cover on " + id)
 		if id == "telstar_parade":
 			var x := lv.player2.position.x
 			var eta := lv.wash_eta(x, lv.elapsed)

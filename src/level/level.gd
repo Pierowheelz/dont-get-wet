@@ -103,10 +103,9 @@ func _ready() -> void:
 	_setup_shop_lights()
 
 	if deathmatch:
-		var mid := length * 0.5
-		var offset := DuelCamera.spawn_offset(self)
-		player = _duelist(0, mid - offset)
-		player2 = _duelist(1, mid + offset)
+		var at := duel_spawns()
+		player = _duelist(0, at.x)
+		player2 = _duelist(1, at.y)
 		# Resolve both players together after their weather and all in-flight shots this tick.
 		process_physics_priority = 100
 	else:
@@ -148,6 +147,61 @@ func _ready() -> void:
 		audio = load("res://src/audio/level_audio.gd").new()
 		audio.level = self
 		add_child(audio)
+
+
+const SPAWN_STEP := 0.25          # m between the spots duel_spawns tries
+const SPAWN_MIN_SEP := 0.6         # share of the usual spacing two covered starts may close to
+const SPAWN_BODY := [Vector3(-0.25, 0.4, 0.0), Vector3(0.25, 0.4, 0.0), Vector3(-0.25, 1.85, 0.0),
+	Vector3(0.25, 1.85, 0.0), Vector3(0.0, 1.5, 0.25), Vector3(0.0, 1.5, -0.25)]
+
+
+## Where the two duellists start: both out of the rain, as near the middle of the street as there is
+## cover, P1 left. Their usual spacing puts them near the edges of the shared view; they may start
+## further apart (never so far the view splits), or a little closer, to find cover. With no covered
+## pair at all, the usual spots either side of the middle.
+func duel_spawns() -> Vector2:
+	var mid := length * 0.5
+	var offset := DuelCamera.spawn_offset(self)
+	var max_sep := DuelCamera.split_separation(self) - 1.0
+	var covered: Array[float] = []
+	var b := Vector2(Player.DUEL_EDGE + 0.5, end_x - 0.5)
+	for i in int((b.y - b.x) / SPAWN_STEP) + 1:
+		var x := b.x + i * SPAWN_STEP
+		if is_covered(x):
+			covered.append(x)
+	var best := Vector2(mid - offset, mid + offset)
+	var best_cost := INF
+	for i in covered.size():
+		for j in range(i + 1, covered.size()):
+			var sep := covered[j] - covered[i]
+			if sep < 2.0 * offset * SPAWN_MIN_SEP:
+				continue
+			if sep > max_sep:
+				break
+			var cost := absf((covered[i] + covered[j]) * 0.5 - mid) + 0.5 * absf(sep - 2.0 * offset)
+			if cost < best_cost:
+				best_cost = cost
+				best = Vector2(covered[i], covered[j])
+	return best
+
+
+## Whether someone standing at x, umbrella down, is under solid cover from the way the rain falls
+## there, clear of the gutter streams. Trees leak and sun breaks let slanted rain in at their edges,
+## so neither counts.
+func is_covered(x: float) -> bool:
+	for g in gutters:
+		if absf(x - g) < 0.7:
+			return false
+	var space := get_world_3d().direct_space_state
+	var up := -rain_dir(x) * 30.0
+	var at := Vector3(x, ground_y(x), Tun.f("player_z"))
+	for s: Vector3 in SPAWN_BODY:
+		var q := PhysicsRayQueryParameters3D.create(at + s, at + s + up, Player.COVER_MASK)
+		q.hit_back_faces = true
+		q.hit_from_inside = true
+		if space.intersect_ray(q).is_empty():
+			return false
+	return true
 
 
 func _duelist(slot: int, x: float) -> Player:
