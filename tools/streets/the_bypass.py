@@ -22,7 +22,7 @@ s.lot("cafe", 8, "shop_lit", "awning", sign="TRUCKERS CAFE", color="red", floors
 s.lot("tyres", 6, "shuttered", "awning", sign="TYRES", color="brown", floors=1, awning_style="tin")
 s.lot("wash", 6, "shop_dark", "awning", sign="CAR WASH", color="blue", floors=1, awning_style="waterfall")
 s.lot("gap1", 4, "vacant", "none", floors=0)
-s.lot("parts", 6, "shop_dark", "awning", sign="AUTO PARTS", color="green", floors=1, awning_style="pennant")
+s.lot("parts", 6, "shop_lit", "awning", sign="AUTO PARTS", color="green", floors=1, awning_style="pennant")
 s.lot("gap2", 5, "vacant", "none", floors=0)
 # 2. The car yards: open forecourts, the only sun break
 s.lot("yard1", 10, "forecourt", "none", sign="USED CARS", floors=0, lit=True)
@@ -53,7 +53,7 @@ s.lot("air", 6, "vacant", "none", floors=0)
 s.lot("field1", 14, "vacant", "none", floors=0)
 s.lot("shed", 6, "shuttered", "awning", color="brown", floors=1, awning_style="tin")
 s.lot("gap9", 6, "vacant", "none", floors=0)
-s.lot("tractor", 8, "shop_dark", "awning", sign="TRACTOR PARTS", color="red", floors=1, awning_style="tin", tears=[[3.0, 4.2]])
+s.lot("tractor", 8, "shop_lit", "awning", sign="TRACTOR PARTS", color="red", floors=1, awning_style="tin", tears=[[3.0, 4.2]])
 s.lot("gap10", 7, "vacant", "none", floors=0)
 s.lot("weigh", 6, "shuttered", "awning", sign="WEIGHBRIDGE", color="brown", floors=1, awning_style="tin")
 # 7. The stock agent's yard: the second car
@@ -64,7 +64,7 @@ s.xing("millln", 9, car=True)
 # The last of the strip
 s.lot("grain", 8, "warehouse", "awning", sign="GRAIN", color="brown", floors=1, awning_style="tin")
 s.lot("gap7", 6, "vacant", "none", floors=0)
-s.lot("laundry", 6, "shop_dark", "awning", sign="LAUNDROMAT", color="blue", floors=1, awning_style="waterfall")
+s.lot("laundry", 6, "shop_lit", "awning", sign="LAUNDROMAT", color="blue", floors=1, awning_style="waterfall")
 # 8. The truckies' rest
 s.lot("gap8", 8, "vacant", "none", floors=0)
 s.lot("motor", 6, "shop_dark", "awning", sign="MOTOR REPAIRS", color="green", floors=1, awning_style="tin")

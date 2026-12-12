@@ -42,7 +42,8 @@ void start() {
 	TRANSFORM = mat4(1.0);
 	TRANSFORM[3].xyz = pos;
 	VELOCITY = dir * fall_speed * (0.85 + 0.3 * hash(seed + 4u));
-	CUSTOM = vec4(hash(seed + 5u), hash(seed + 6u), 0.0, 0.0);
+	CUSTOM = vec4(hash(seed + 5u), hash(seed + 6u), hash(seed + 7u), hash(seed + 8u));
+	COLOR = vec4(1.0, 1.0, 1.0, mix(0.48, 1.15, CUSTOM.w));
 	ACTIVE = CUSTOM.x < clamp(intensity / 1.5, 0.0, 1.0);
 }
 
@@ -87,7 +88,7 @@ void process() {
 	// Orient: local Y along velocity, scaled to streak length; face +Z (side camera).
 	vec3 v = normalize(VELOCITY);
 	vec3 side = normalize(cross(v, vec3(0.0, 0.0, 1.0)));
-	TRANSFORM[0].xyz = side * streak_width;
-	TRANSFORM[1].xyz = v * streak_length;
+	TRANSFORM[0].xyz = side * streak_width * mix(0.75, 1.18, CUSTOM.w);
+	TRANSFORM[1].xyz = v * streak_length * mix(0.56, 1.32, CUSTOM.z);
 	TRANSFORM[2].xyz = vec3(0.0, 0.0, 1.0);
 }

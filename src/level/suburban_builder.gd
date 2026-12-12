@@ -130,8 +130,8 @@ static func cover(b: LevelBuilder, d: Dictionary) -> void:
 ## the eye goes.
 static func ground(b: LevelBuilder, x0: float, x1: float) -> void:
 	var sts := {}
-	var path := _m(b, "footpath", Color(0.5, 0.49, 0.46), 0.55)
-	var grass := _m(b, "verge", Color(0.24, 0.3, 0.17), 0.9)
+	var path: Material = b.pavement if b.pavement else _m(b, "footpath", Color(0.5, 0.49, 0.46), 0.55)
+	var grass := _grass(b, false)
 	var kerb := _m(b, "kerb", Color(0.56, 0.55, 0.52), 0.5)
 	var crossover := _m(b, "crossover", Color(0.46, 0.45, 0.42), 0.6)
 	RoadsideBuilder._add(sts, path, x0, x1, -0.3, 0.0, -0.05, PATH_Z1)
@@ -246,7 +246,7 @@ static func _house(b: LevelBuilder, sts: Dictionary, x: float, w: float, d: Dict
 	var plinth := 0.45
 	var top := plinth + wall_h
 	# Garden: lawn (long and seeding if no one is mowing it), a path from the gate, shrubs.
-	var lawn := _m(b, "lawn_long" if gone else "lawn", Color(0.3, 0.33, 0.17) if gone else Color(0.27, 0.36, 0.18), 0.9)
+	var lawn := _grass(b, gone)
 	RoadsideBuilder._add(sts, lawn, x, x + w, -0.05, 0.03, zf - 0.5, -0.2)
 	var door_x := lerpf(hx0, hx1, 0.3 if r.randf() < 0.5 else 0.7)
 	var conc := _m(b, "garden_path", Color(0.5, 0.49, 0.45), 0.7)
@@ -335,10 +335,78 @@ static func _house(b: LevelBuilder, sts: Dictionary, x: float, w: float, d: Dict
 	var dw := _drive_span(b, d)
 	_fence(b, sts, x, x + w, fence, gate, dw, gone, r)
 	_letterbox(b, sts, gate[1] + 0.35, gone)
+	if not gone and hx1 - door_x > 3.6 and b._lot_hash(x, "wash") % 3 == 0:
+		_washing(b, sts, door_x + 0.92, hx1 - door_x - 1.2, -3.9)
+	if not gone:
+		var pot := _m(b, "terracotta", Color(0.73, 0.32, 0.15), 0.67)
+		for px: float in [door_x - 0.76, door_x + 0.76]:
+			var pt := Vector3(px, plinth, zf+1.24)
+			ModernBuilder.cyl(sts, pot, pt, pt+Vector3.UP*0.41, 0.15, 0.24)
+			ModernBuilder.cyl(sts, pot, pt+Vector3.UP*0.36, pt+Vector3.UP*0.44, 0.26)
+			_shrubs(b, px, px, pt.z, pt.z, 1, _rng(b, px, "porch"), false, 0.88)
 	if d.has("sign") or (state == "empty" and r.randf() < 0.55):
 		_agent_board(b, sts, lerpf(x, x + w, 0.72 if door_x < x + w * 0.5 else 0.28), -1.4, String(d.get("sign", "FOR SALE")), r)
 	if state == "lived" and lit_one:
 		b.lit_windows.append([Vector3(float(wins[0][0]) * 0.5 + float(wins[0][1]) * 0.5, plinth + 1.4, zf - 0.8), Color(1.0, 0.7, 0.42)])
+
+
+static func _grass(b: LevelBuilder, gone: bool) -> Material:
+	var key := "grass_wild" if gone else "grass_cut"
+	if not b._mats.has(key):
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://src/fx/lawn.gdshader")
+		mat.set_shader_parameter("wild", gone)
+		b._mats[key] = mat
+	return b._mats[key]
+
+
+## Old roses still climb abandoned fences. In tended gardens the blooms sit in a
+## low border. Keep the paths clear and use a separate seed so houses never change.
+static func _border(b: LevelBuilder, sts: Dictionary, start: float, end: float, gone: bool) -> void:
+	if end - start < 1.3:
+		return
+	var r := _rng(b, start, "garden")
+	var leaves := _m(b, "ivy", Color(0.2, 0.33, 0.12), 0.43)
+	var petal: Color = [Color(0.93,0.58,0.18), Color(0.87,0.23,0.24), Color(0.9,0.79,0.68)][r.randi() % 3]
+	var flowers := _m(b, "rose_" + petal.to_html(), petal, 0.65)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := ceili((end - start) * 3.0)
+	for i in n:
+		var x := lerpf(start + 0.25, end - 0.25, (i + r.randf()) / n)
+		var c := Vector3(x, 0.0, r.randf_range(-1.1, -0.74))
+		var h := (0.58 + 0.25 * sin(x * 2.9) + r.randf() * 0.48) * (1.28 if gone else 1.0)
+		var col := Color(0.19, 0.36, 0.09).lerp(Color(0.45, 0.44, 0.14), r.randf())
+		_blob(st, c + Vector3.UP * h * 0.5, Vector3(0.36, h * 0.46, 0.35), col, 0.0, 0.42, r)
+		for k in 7:
+			var tip := c + Vector3(r.randf_range(-0.21, 0.21), h * r.randf_range(0.7, 1.24), r.randf_range(-0.18, 0.24))
+			var base := c.lerp(tip, 0.46)
+			var side := Vector3(0.033, 0, 0.017)
+			_tri(sts, leaves, base-side, base+side, tip, Vector3.BACK)
+			if r.randf() < (0.09 if gone else 0.52):
+				var radius := r.randf_range(0.045, 0.082)
+				ModernBuilder.cyl(sts, flowers, tip, tip + Vector3(0, radius, radius), radius * 0.45, radius, 6)
+	_foliage_mesh(b, st, Vector3((start + end) * 0.5, 0, -0.85))
+
+
+## A sagging washing line above the lawn, behind the garden border.
+static func _washing(b: LevelBuilder, sts: Dictionary, x: float, w: float, z: float) -> void:
+	var post := _m(b, "washing_post", Color(0.35, 0.33, 0.29), 0.5, 0.5)
+	for px: float in [x, x + w]:
+		ModernBuilder.cyl(sts, post, Vector3(px, 0, z), Vector3(px, 2.14, z), 0.036)
+	var fabrics := [Color(0.8,0.73,0.57), Color(0.53,0.63,0.68), Color(0.61,0.29,0.21)]
+	for i in 24:
+		var t0 := i / 24.0
+		var t1 := (i+1) / 24.0
+		var a := Vector3(x + t0*w, 2.02 - 0.17*sin(t0*PI), z)
+		var c := Vector3(x + t1*w, 2.02 - 0.17*sin(t1*PI), z)
+		ModernBuilder.cyl(sts, post, a, c, 0.012, 0.012, 5)
+		if i % 6 in [0, 5]:
+			continue
+		var k := (i / 6) % 3
+		var cloth := _m(b, "towel_%d" % k, fabrics[k], 0.86)
+		var h := 0.56 + k*0.13
+		_quad(sts, cloth, a, c, c + Vector3(0.09, -h, 0.08*sin(i+1)), a + Vector3(0.09, -h, 0.08*sin(i)), Vector3.BACK)
 
 
 ## Weatherboards: the wall in its paint, a shadow line under every board, bare grey timber showing
@@ -367,6 +435,13 @@ static func _window(b: LevelBuilder, sts: Dictionary, x0: float, x1: float, y0: 
 		"curtain":
 			glass = _m(b, "curtain_drawn", Color(0.55, 0.42, 0.3), 0.8)
 	RoadsideBuilder._add(sts, glass, x0, x1, y0, y1, zf, zf + 0.03)
+	if kind in ["lit", "curtain"]:
+		var cloth := _m(b, "drape_" + kind, Color(0.62,0.36,0.19) if kind == "lit" else Color(0.39,0.31,0.23))
+		for edge: float in [x0, x1]:
+			var side := 1.0 if edge == x0 else -1.0
+			for i in 4:
+				var at := edge + side * (0.026 + i * 0.056)
+				ModernBuilder.cyl(sts, cloth, Vector3(at, y0, zf+.064), Vector3(at, y1, zf+.064), .036, .033, 7)
 	RoadsideBuilder._add(sts, alu, x0 - 0.04, x1 + 0.04, y1, y1 + 0.05, zf, zf + 0.06)
 	RoadsideBuilder._add(sts, alu, x0 - 0.04, x1 + 0.04, y0 - 0.05, y0, zf, zf + 0.06)
 	RoadsideBuilder._add(sts, trim, x0 - 0.1, x1 + 0.1, y0 - 0.12, y0 - 0.05, zf, zf + 0.12)
@@ -449,10 +524,18 @@ static func _carport(b: LevelBuilder, sts: Dictionary, x: float, w: float, side:
 		for pz in [z0 + 0.2, z1 - 0.2]:
 			RoadsideBuilder._add(sts, steel, px - 0.05, px + 0.05, 0.0, top - 0.35, pz - 0.05, pz + 0.05)
 	# Two concrete wheel strips down to the footpath, grass between them.
-	var conc := _m(b, "drive_strip", Color(0.47, 0.46, 0.43), 0.65)
+	var conc := RoadsideBuilder._textured(b, "drive_strip", "concrete", Color(0.63, 0.61, 0.55))
 	var mid := (cx0 + cx1) * 0.5
 	for sx in [mid - 0.75, mid + 0.75]:
 		RoadsideBuilder._add(sts, conc, sx - 0.32, sx + 0.32, -0.05, 0.045, z0, 0.0)
+		var crack := _m(b, "drive_crack", Color(0.16, 0.155, 0.14), 0.75)
+		for row in 3:
+			var z := -0.85 - 2.25 * row
+			for i in 4:
+				var at: float = sx - 0.32 + i * 0.16
+				var a := Vector3(at, 0.047, z + 0.08 * sin(at*17.0))
+				var c := Vector3(at+0.16, 0.047, z + 0.08 * sin((at+0.16)*17.0))
+				_quad(sts, crack, a, c, c+Vector3.BACK*0.021, a+Vector3.BACK*0.021, Vector3.UP)
 	if car == "sedan":
 		_car(b, mid, zf - 2.4, "sedan", r)
 	elif car == "wreck":
@@ -498,6 +581,7 @@ static func _fence(b: LevelBuilder, sts: Dictionary, x0: float, x1: float, kind:
 		var c: float = run[1]
 		if c - a < 0.1:
 			continue
+		_border(b, sts, a, c, gone)
 		match kind:
 			"brick":
 				var brick := RoadsideBuilder._textured(b, "fence_brick", "brick_painted", Color(0.62, 0.36, 0.24))
@@ -506,7 +590,10 @@ static func _fence(b: LevelBuilder, sts: Dictionary, x0: float, x1: float, kind:
 				for px in [a + 0.18, c - 0.18]:
 					RoadsideBuilder._add(sts, brick, px - 0.18, px + 0.18, 0.0, 0.85, z - 0.18, z + 0.18)
 			"picket":
-				var paint := _m(b, "picket_grey" if gone else "picket", Color(0.62, 0.6, 0.55) if gone else Color(0.85, 0.84, 0.8), 0.7)
+				var paint := RoadsideBuilder._textured(b, "picket_grey" if gone else "picket", "wood_boards",
+					Color(0.76, 0.71, 0.62) if gone else Color(1.5, 1.48, 1.4)) as StandardMaterial3D
+				paint.uv1_triplanar = true
+				paint.uv1_world_triplanar = true
 				RoadsideBuilder._add(sts, paint, a, c, 0.35, 0.42, z - 0.05, z)
 				RoadsideBuilder._add(sts, paint, a, c, 0.75, 0.82, z - 0.05, z)
 				var px := a + 0.06
@@ -631,14 +718,20 @@ static func _tufts(b: LevelBuilder, sts: Dictionary, x0: float, x1: float, z0: f
 
 ## Garden shrubs: rounded masses, in the foliage group so a gust moves them.
 static func _shrubs(b: LevelBuilder, x0: float, x1: float, z0: float, z1: float, n: int, r: RandomNumberGenerator,
-		wild: bool) -> void:
+		wild: bool, base_y := 0.0) -> void:
 	for i in n:
 		var c := Vector3(r.randf_range(x0, x1), 0.0, r.randf_range(minf(z0, z1), maxf(z0, z1)))
 		var s := r.randf_range(0.5, 1.0) * (1.4 if wild else 1.0)
 		var col := Color(0.18, 0.27, 0.13).lerp(Color(0.3, 0.33, 0.16), r.randf())
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_blob(st, c + Vector3(0, s * 0.7, 0), Vector3(s, s * 0.8, s * 0.8), col, 0.0, 0.6, r)
+		if base_y > 0.0:
+			s = 0.28
+			c.y = base_y
+		var detail := _rng(b, c.x, "branches")
+		for j in 7:
+			var offset := Vector3(cos(j * 2.4) * 0.53, detail.randf_range(0.47, 1.04), sin(j * 2.4) * 0.44)
+			_blob(st, c + s * offset, Vector3(0.63, 0.69, 0.57)*s, col.lightened(detail.randf_range(0.0, 0.12)), 0.0, 0.6, detail)
 		_foliage_mesh(b, st, c)
 
 
@@ -1086,7 +1179,17 @@ static func prop(b: LevelBuilder, p: Dictionary) -> void:
 	var id := String(p["id"])
 	var sts := {}
 	var wood := _m(b, "pole_wood", Color(0.3, 0.25, 0.2), 0.95)
-	ModernBuilder.cyl(sts, wood, Vector3(x, 0.0, POLE_Z), Vector3(x, 9.0, POLE_Z), 0.15, 0.11, 8)
+	var pole := MeshInstance3D.new()
+	var timber := CylinderMesh.new()
+	timber.top_radius = 0.11
+	timber.bottom_radius = 0.15
+	timber.height = 9.0
+	timber.radial_segments = 10
+	pole.mesh = timber
+	pole.material_override = wood
+	pole.position = Vector3(x, 4.5, POLE_Z)
+	b.root.add_child(pole)
+	b.foreground_posts.append(pole)
 	# Cross-arm and insulators at the top.
 	RoadsideBuilder._add(sts, wood, x - 0.06, x + 0.06, 8.5, 8.62, POLE_Z - 1.0, POLE_Z + 1.0)
 	var ins := _m(b, "insulator", Color(0.75, 0.72, 0.65), 0.3)

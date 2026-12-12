@@ -986,11 +986,13 @@ def main():
 
     import retro
     retro.build(sys.modules[__name__])
+    import storefronts
+    storefronts.build(sys.modules[__name__])
 
     with open(os.path.join(OUT, "kit.json"), "w") as f:
         json.dump({
             "version": 2,
-            "generator": "tools/blender/buildings.py (+ retro.py)",
+            "generator": "tools/blender/buildings.py (+ retro.py, storefronts.py)",
             "notes": "ground: awning mount y=3.0, sign board face at z=sign_rect[4] spanning sign_rect[0..3] "
                      "(x0,y0,x1,y1) with its own material 'sign_face' (0..1 UVs). Markers in the scenes: "
                      "omni_* -> OmniLight3D (added by kit_import.gd), door -> Node3D at the entrance, "

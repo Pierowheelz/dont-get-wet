@@ -66,6 +66,11 @@ void fragment() {
 	// Clumps of light and dark leaves in world space, so neighbouring trees never repeat.
 	vec3 q = wpos * leaf_scale;
 	float n = noise3(q) * 0.55 + noise3(q * 2.8 + 7.0) * 0.3 + noise3(q * 7.3) * 0.15;
+	// Tiny gaps at the edges of the crowns, anchored to the unbent leaf position.
+	float tufts = noise3(wpos * vec3(5.2, 8.0, 5.2));
+	if (wpos.y > 3.0 && flutter > 0.0 && tufts < 0.36 - 0.2 * abs(dot(NORMAL, VIEW))) {
+		discard;
+	}
 	vec3 col = mix(leaf_dark, leaf_light, smoothstep(0.3, 0.75, n));
 	if (vertex_paint) {
 		col = COLOR.rgb * mix(0.8, 1.15, n);
@@ -80,8 +85,9 @@ void fragment() {
 		}
 		col *= tx.rgb * 1.6;
 	}
+	col *= mix(0.76, 1.32, smoothstep(0.32, 0.68, tufts));
 	ALBEDO = col;
-	ROUGHNESS = mix(0.85, 0.4, wet);
+	ROUGHNESS = mix(0.85, 0.28 + 0.18 * tufts, wet);
 	SPECULAR = 0.35 + 0.25 * wet;
 	BACKLIGHT = col * 0.6;   // a low sun shines through the leaves
 }

@@ -1,6 +1,6 @@
 {
  "version": 2,
- "generator": "tools/blender/buildings.py (+ retro.py)",
+ "generator": "tools/blender/buildings.py (+ retro.py, storefronts.py)",
  "notes": "ground: awning mount y=3.0, sign board face at z=sign_rect[4] spanning sign_rect[0..3] (x0,y0,x1,y1) with its own material 'sign_face' (0..1 UVs). Markers in the scenes: omni_* -> OmniLight3D (added by kit_import.gd), door -> Node3D at the entrance, outlet -> downpipe gutter outlet. era: '60s' | 'retro'. aesthetics: level aesthetics a module suits. Retro boards use material 'sign_face_dark' (prefix sign_face). Materials named neon_* are emissive tubes (recolourable); 'holo_screen' is a 0..1-UV quad using src/fx/holo_ad.gdshader. cover: list of boxes [x0,y0,z0,x1,y1,z1] that block rain.",
  "modules": [
   {
@@ -2877,6 +2877,222 @@
    "aesthetics": [
     "outskirts",
     "industrial"
+   ]
+  },
+  {
+   "id": "display_cinema",
+   "scene": "res://assets/buildings/display_cinema.glb",
+   "kind": "ground",
+   "width": 8,
+   "height": 4.0,
+   "era": "60s",
+   "tags": [
+    "lit",
+    "cinema"
+   ],
+   "aesthetics": [
+    "rundown",
+    "industrial",
+    "rundown_neon",
+    "outskirts",
+    "neon"
+   ],
+   "style": "display",
+   "sign_rect": [
+    0.3,
+    3.14,
+    7.7,
+    3.86,
+    0.055
+   ]
+  },
+  {
+   "id": "display_umbrella",
+   "scene": "res://assets/buildings/display_umbrella.glb",
+   "kind": "ground",
+   "width": 6,
+   "height": 4.0,
+   "era": "60s",
+   "tags": [
+    "lit",
+    "umbrella"
+   ],
+   "aesthetics": [
+    "rundown",
+    "industrial",
+    "rundown_neon",
+    "outskirts",
+    "neon"
+   ],
+   "style": "display",
+   "sign_rect": [
+    0.3,
+    3.14,
+    5.7,
+    3.86,
+    0.055
+   ]
+  },
+  {
+   "id": "display_television",
+   "scene": "res://assets/buildings/display_television.glb",
+   "kind": "ground",
+   "width": 6,
+   "height": 4.0,
+   "era": "60s",
+   "tags": [
+    "lit",
+    "television"
+   ],
+   "aesthetics": [
+    "rundown",
+    "industrial",
+    "rundown_neon",
+    "outskirts",
+    "neon"
+   ],
+   "style": "display",
+   "sign_rect": [
+    0.3,
+    3.14,
+    5.7,
+    3.86,
+    0.055
+   ]
+  },
+  {
+   "id": "display_florist",
+   "scene": "res://assets/buildings/display_florist.glb",
+   "kind": "ground",
+   "width": 4,
+   "height": 4.0,
+   "era": "60s",
+   "tags": [
+    "lit",
+    "florist"
+   ],
+   "aesthetics": [
+    "rundown",
+    "industrial",
+    "rundown_neon",
+    "outskirts",
+    "neon"
+   ],
+   "style": "display",
+   "sign_rect": [
+    0.3,
+    3.14,
+    3.7,
+    3.86,
+    0.055
+   ]
+  },
+  {
+   "id": "display_retail",
+   "scene": "res://assets/buildings/display_retail.glb",
+   "kind": "ground",
+   "width": 6,
+   "height": 4.0,
+   "era": "60s",
+   "tags": [
+    "lit",
+    "retail"
+   ],
+   "aesthetics": [
+    "rundown",
+    "industrial",
+    "rundown_neon",
+    "outskirts",
+    "neon"
+   ],
+   "style": "display",
+   "sign_rect": [
+    0.3,
+    3.14,
+    5.7,
+    3.86,
+    0.055
+   ]
+  },
+  {
+   "id": "display_barber",
+   "scene": "res://assets/buildings/display_barber.glb",
+   "kind": "ground",
+   "width": 5,
+   "height": 4.0,
+   "era": "60s",
+   "tags": [
+    "lit",
+    "barber"
+   ],
+   "aesthetics": [
+    "rundown",
+    "industrial",
+    "rundown_neon",
+    "outskirts",
+    "neon"
+   ],
+   "style": "display",
+   "sign_rect": [
+    0.3,
+    3.14,
+    4.7,
+    3.86,
+    0.055
+   ]
+  },
+  {
+   "id": "display_lobby",
+   "scene": "res://assets/buildings/display_lobby.glb",
+   "kind": "ground",
+   "width": 8,
+   "height": 4.0,
+   "era": "60s",
+   "tags": [
+    "lit",
+    "lobby"
+   ],
+   "aesthetics": [
+    "rundown",
+    "industrial",
+    "rundown_neon",
+    "outskirts",
+    "neon"
+   ],
+   "style": "display",
+   "sign_rect": [
+    0.3,
+    3.14,
+    7.7,
+    3.86,
+    0.055
+   ]
+  },
+  {
+   "id": "display_diner",
+   "scene": "res://assets/buildings/display_diner.glb",
+   "kind": "ground",
+   "width": 6,
+   "height": 4.0,
+   "era": "60s",
+   "tags": [
+    "lit",
+    "diner"
+   ],
+   "aesthetics": [
+    "rundown",
+    "industrial",
+    "rundown_neon",
+    "outskirts",
+    "neon"
+   ],
+   "style": "display",
+   "sign_rect": [
+    0.3,
+    3.14,
+    5.7,
+    3.86,
+    0.055
    ]
   }
  ]

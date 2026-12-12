@@ -15,7 +15,8 @@ void fragment() {
 	float fres = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
 	float streak = smoothstep(0.45, 0.85, noise(vec2(UV.x * 24.0, UV.y * 2.0 - TIME * 9.0)));
 	ALBEDO = vec3(0.32, 0.38, 0.46);
-	ALPHA = clamp(0.08 + streak * 0.35 + fres * 0.3, 0.0, 0.6);
+	EMISSION = vec3(0.24, 0.38, 0.55) * (streak + 0.28 * n);
+	ALPHA = clamp(0.14 + streak * 0.45 + fres * 0.35, 0.0, 0.77);
 	ROUGHNESS = 0.05;
 	SPECULAR = 0.9;
 	METALLIC = 0.2;

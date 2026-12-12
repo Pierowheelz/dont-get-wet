@@ -117,7 +117,12 @@ func _setup_materials() -> void:
 			elif n.contains("shoes"):
 				kind = "shoe"
 			var mat: Material
-			if kind == "hair":
+			if kind == "cloth":
+				var cloth := ShaderMaterial.new()
+				cloth.shader = preload("res://src/fx/wet_suit.gdshader")
+				cloth.set_shader_parameter("cloth", src.albedo_texture)
+				mat = cloth
+			elif kind == "hair":
 				var sm := ShaderMaterial.new()
 				sm.shader = HAIR_SHADER
 				sm.set_shader_parameter(&"albedo_tex", src.albedo_texture)
@@ -132,9 +137,6 @@ func _setup_materials() -> void:
 						d.cull_mode = BaseMaterial3D.CULL_DISABLED
 					"skin":
 						d.roughness = 0.62
-					"cloth":
-						d.roughness = 0.88
-						d.albedo_color = Color(0.92, 0.9, 0.86)
 					"shoe":
 						d.roughness = 0.35
 					"eye":
@@ -155,11 +157,6 @@ func _apply_wetness() -> void:
 		var mat: Material = e.mat
 		var w := _wet
 		match e.kind:
-			"cloth":
-				var sm := mat as StandardMaterial3D
-				sm.albedo_color = (e.c as Color) * lerpf(1.0, 0.55, w)
-				sm.roughness = lerpf(e.r, 0.76, w)
-				sm.metallic_specular = lerpf(0.5, 0.52, w)
 			"shoe":
 				var sm := mat as StandardMaterial3D
 				sm.albedo_color = (e.c as Color) * lerpf(1.0, 0.8, w)
@@ -168,7 +165,7 @@ func _apply_wetness() -> void:
 				var sm := mat as StandardMaterial3D
 				sm.roughness = lerpf(e.r, 0.42, w)
 				sm.metallic_specular = lerpf(0.5, 0.6, w)
-			"hair":
+			"hair", "cloth":
 				(mat as ShaderMaterial).set_shader_parameter(&"wetness", w)
 
 

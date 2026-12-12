@@ -23,7 +23,7 @@ vec2 ripple(vec2 uv, float t) {
 		vec2 d = uv - center;
 		float r = length(d);
 		float ring = sin((r - phase * 0.9) * 40.0) * smoothstep(0.0, 0.1, phase * 0.9 - r + 0.08) * (1.0 - phase);
-		ring *= smoothstep(0.9, 0.0, r);
+		ring *= (1.0 - smoothstep(0.0, 0.9, r));
 		n += normalize(d + 1e-4) * ring;
 	}
 	return n;
@@ -40,8 +40,9 @@ void fragment() {
 	// A crisp waterline with a thin damp margin outside it.
 	float water = 1.0 - smoothstep(0.66, 0.72, d);
 	float damp = 1.0 - smoothstep(0.72, 0.92, d);
-	vec2 r = ripple(UV * 6.0, TIME) * water;
-	NORMAL_MAP = normalize(vec3(r * 0.35 + 0.5, 1.0));
+	vec2 r = ripple(wxz * 2.3, TIME) * water;
+	NORMAL_MAP = vec3(r * 0.24 + 0.5, 1.0);
+	EMISSION = vec3(0.09, 0.14, 0.2) * length(r);
 	ALBEDO = vec3(0.02, 0.022, 0.026);
 	ROUGHNESS = mix(0.18, 0.02, water);
 	METALLIC = 0.0;

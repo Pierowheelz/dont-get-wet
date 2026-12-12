@@ -18,7 +18,7 @@ s.lot("dock1", 8, "loading_dock", "awning", color="brown", floors=2, awning_styl
 s.lot("chandler", 6, "shop_lit", "awning", sign="SHIP CHANDLER", color="green", floors=2)
 s.lot("dock2", 8, "loading_dock", "awning", color="orange", floors=2, awning_style="tin")
 s.lot("alley1", 2.5, "wall", "none", floors=2)
-s.lot("bait", 6, "shop_dark", "awning", sign="BAIT & TACKLE", color="teal", floors=2)
+s.lot("bait", 6, "shop_lit", "awning", sign="BAIT & TACKLE", color="teal", floors=2)
 # 2. First breeze: the wind rises under Cold Storage, then one short windy gap and long cover
 s.lot("alley2", 3, "wall", "none", floors=2)
 s.lot("cold", 8, "warehouse", "awning", sign="COLD STORAGE", color="blue", floors=3, awning_style="tin")
@@ -41,7 +41,7 @@ s.lot("shed1", 8, "warehouse", "awning", color="brown", floors=2, awning_style="
 s.lot("shed2", 6, "warehouse", "awning", color="orange", floors=2, awning_style="tin", tears=[[2.0, 3.4]])
 s.lot("yard3", 4, "vacant", "none", floors=0)
 s.lot("shed3", 6, "loading_dock", "awning", color="red", floors=2, awning_style="tin")
-s.lot("boatyard", 8, "shop_dark", "awning", sign="BOATYARD", color="blue", floors=2)
+s.lot("boatyard", 8, "boarded", "awning", sign="BOATYARD", color="blue", floors=2)
 s.lot("salvage", 5, "shop_dark", "awning", sign="SALVAGE", color="orange", floors=2)
 # 6. The coal yard: the long open quay at full wind, then the truck stop canopy
 s.lot("coal", 16, "vacant", "none", floors=0)
@@ -52,13 +52,13 @@ s.lot("alley5", 4, "wall", "none", floors=2)
 s.lot("pawn", 5, "shuttered", "awning", sign="PAWN", color="green", floors=2)
 s.lot("quay", 14, "vacant", "none", floors=0)
 s.lot("flats", 8, "boarded", "balcony", floors=3)
-s.lot("bar", 5, "shop_dark", "awning", sign="BAR", color="red", floors=2)
+s.lot("bar", 5, "shop_lit", "awning", sign="BAR", color="red", floors=2)
 s.lot("mission", 6, "shop_dark", "awning", sign="SEAMEN'S MISSION", color="brown", floors=3)
 # 8. Turning Basin bridge: the second crossing, deep puddles at both kerbs
 s.lot("lot3", 3, "vacant", "none", floors=0)
 s.xing("basin", 9)
 s.lot("motel", 8, "shop_lit", "awning", sign="MOTEL", color="teal", floors=3)
-s.lot("diner", 5, "shop_dark", "awning", sign="DINER", color="red", floors=2)
+s.lot("diner", 5, "shop_lit", "awning", sign="DINER", color="red", floors=2)
 # 9. Ferry Lane: the slipway gap, torn canvas and a downpipe in the wind, then the inn
 s.lot("alley7", 4, "wall", "none", floors=3)
 s.lot("depot", 8, "warehouse", "awning", sign="DEPOT", color="brown", floors=3, awning_style="tin")

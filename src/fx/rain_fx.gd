@@ -34,6 +34,8 @@ func _ready() -> void:
 	var shader: Shader = load("res://src/fx/rain.gdshader")
 	_splash = _make_splash()
 	add_child(_splash)
+	if level.player:
+		level.player.puddle_stepped.connect(_step_splash)
 
 	_mat = ShaderMaterial.new()
 	_mat.shader = shader
@@ -44,15 +46,14 @@ func _ready() -> void:
 	var ext := Vector3(BOX.x * view.x, BOX.y + view.y * 0.5, BOX.z)
 	_rain_y = 6.5 + view.y * 0.5
 	var grow := clampf(view.x * ext.y / BOX.y, 1.0, MAX_GROW)
-	_rain = _make_layer(_mat, int((7000 if low else 16000) * grow), ext, 0.42 * sqrt(view.x), 0.010, 0.33)
-	_mat.set_shader_parameter("streak_width", 0.012 * pow(view.x, 0.7))
+	_rain = _make_layer(_mat, int((7000 if low else 16000) * grow), ext, 0.38 * sqrt(view.x), 0.011 * pow(view.x, 0.7), 0.36)
 	add_child(_rain)
 	_rain.sub_emitter = _rain.get_path_to(_splash)
 
 	# Foreground layer: fewer, longer, softer streaks close to the camera.
 	_near_mat = ShaderMaterial.new()
 	_near_mat.shader = shader
-	_near = _make_layer(_near_mat, 900, Vector3(6.0, 4.5, 1.2), 0.9, 0.02, 0.12)
+	_near = _make_layer(_near_mat, 900, Vector3(6.0, 4.5, 1.2), 0.68, 0.014, 0.095)
 	add_child(_near)
 
 	_debris = _make_debris()
@@ -101,32 +102,22 @@ func _make_layer(mat: ShaderMaterial, amount: int, extents: Vector3, length: flo
 	mat.set_shader_parameter("streak_length", length)
 	var q := QuadMesh.new()
 	q.size = Vector2(1.0, 1.0)
-	var dm := StandardMaterial3D.new()
-	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	dm.albedo_color = Color(0.7, 0.78, 0.9, alpha)
-	dm.albedo_texture = _streak_texture()
-	dm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	dm.disable_receive_shadows = true
-	dm.vertex_color_use_as_albedo = false
+	mat.set_shader_parameter("streak_width", width)
+	var dm := ShaderMaterial.new()
+	dm.shader = preload("res://src/fx/rain_streak.gdshader")
+	dm.set_shader_parameter("opacity", alpha)
 	q.material = dm
 	p.draw_pass_1 = q
 	return p
 
 
-func _streak_texture() -> GradientTexture2D:
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 0))
-	g.set_color(1, Color(1, 1, 1, 0))
-	g.add_point(0.5, Color(1, 1, 1, 1))
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.fill_from = Vector2(0, 0)
-	t.fill_to = Vector2(1, 0)
-	t.width = 16
-	t.height = 1
-	return t
+func _step_splash(at: Vector3, running: bool) -> void:
+	for i in (32 if running else 18):
+		var a := i * 2.4
+		var offset := Vector3(cos(a), 0, sin(a)) * 0.12
+		_splash.emit_particle(Transform3D(Basis(), at + offset + Vector3.UP * 0.025),
+			offset * (8.0 if running else 5.0), Color.WHITE, Color.WHITE,
+			GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY)
 
 
 func _make_splash() -> GPUParticles3D:

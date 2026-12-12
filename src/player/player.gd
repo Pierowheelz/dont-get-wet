@@ -107,6 +107,18 @@ func _ready() -> void:
 	fill.position = Vector3(0.35, 1.15, 1.7)
 	fill.light_specular = 0.3
 	add_child(fill)
+	# Separate the profile from unlit windows without lighting the shops behind him.
+	const PORTRAIT := 1 << 10
+	for mesh: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+		mesh.layers |= PORTRAIT
+	var rim := OmniLight3D.new()
+	rim.light_cull_mask = PORTRAIT
+	rim.light_color = Color(0.59, 0.78, 1.0)
+	rim.light_energy = 3.8
+	rim.light_volumetric_fog_energy = 0.0
+	rim.omni_range = 3.4
+	rim.position = Vector3(-0.72, 2.3, -0.82)
+	add_child(rim)
 	_drips = GPUParticles3D.new()
 	_drips.amount = 40
 	_drips.lifetime = 0.6

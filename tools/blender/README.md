@@ -17,6 +17,10 @@ tools/blender/build_all.sh          # ~40 s: textures, materials, buildings, pro
 | `country.py` | `blender -b -P` | `assets/country/*.glb`: the country lane's trees, hedge, barn and furniture and two suburban street trees, painted in vertex colours (docs/CONTRACTS.md §10); `-- --preview DIR` renders views, `--only a,b` builds some |
 | `configure_imports.py` | `python3` | sets `import_script/path` of every kit `.glb.import` to `assets/buildings/kit_import.gd` (vehicles: `assets/vehicles/vehicle_import.gd`, which also makes their lights; country: `assets/country/country_import.gd`, which shows their vertex paint) |
 
+* `buildings.py` calls `storefronts.py` to build eight furnished ground floors.
+  For a `shop_lit` lot, `src/level/storefronts.gd` matches its sign to a trade tag and fits the
+  closest width to the lot. The street plan sets which premises stay dark with `boarded`,
+  `shuttered` or `shop_dark`. Upper floors are lit independently.
 * `kitlib.py` — geometry helpers (bevelled boxes, sweeps/mouldings, lathes, walls with reveals);
   takes game coordinates (+X walk, +Y up, +Z toward the camera) and writes metre-scale box UVs.
 * `materials_def.py` — single material table. The .glb files carry only material *names*;

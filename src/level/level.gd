@@ -623,6 +623,15 @@ func _update_camera(delta: float) -> void:
 	var z := Tun.f("player_z") + cam("distance") + _cam_pull
 	camera.position = Vector3(_cam_x, cam("height") + _cam_pull * CAM_PULL_RISE, z)
 	camera.rotation = Vector3(deg_to_rad(cam("pitch")), 0, 0)
+	# Fade only posts on the camera-to-walker sightline. World x alone is off by
+	# half a metre with the camera leading the walker, and more under a camera pull.
+	var line := (player.position.x - _cam_x) / (z - player.position.z)
+	for post in builder.foreground_posts:
+		var pos := post.global_position
+		var dx := absf(pos.x - (_cam_x + line * (z - pos.z)))
+		var fade := 0.84 * (1.0 - smoothstep(0.16, 0.54, dx))
+		if post.transparency != fade:
+			post.transparency = fade
 
 
 # --- flow -----------------------------------------------------------------------------------
@@ -746,6 +755,28 @@ func _setup_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = lerpf(0.82, 1.05, neon)
 	env.adjustment_contrast = 1.05
+	# Keep the two routes distinct, from sodium-lit terraces to the cold glass terminal.
+	match data.get("aesthetic", ""):
+		"rundown":
+			env.volumetric_fog_albedo = Color(0.61, 0.56, 0.51)
+			env.adjustment_saturation = 0.92
+			env.ambient_light_energy = 0.75
+		"industrial":
+			env.fog_light_color = Color(0.12, 0.24, 0.26)
+			env.volumetric_fog_albedo = Color(0.36, 0.63, 0.68)
+			env.volumetric_fog_density = 0.037
+		"outskirts":
+			env.fog_light_color = Color(0.24, 0.27, 0.32)
+			env.adjustment_saturation = 0.74
+		"rundown_neon":
+			env.volumetric_fog_albedo = Color(0.73, 0.49, 0.68)
+		"neon":
+			env.adjustment_saturation = 1.13
+			env.glow_intensity = 0.84
+		"modern":
+			env.volumetric_fog_albedo = Color(0.42, 0.68, 0.87)
+			env.volumetric_fog_density = 0.018
+			env.ambient_light_energy = 0.74
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

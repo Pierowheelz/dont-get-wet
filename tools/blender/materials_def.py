@@ -36,7 +36,7 @@ MATS = {
     "terrazzo":       dict(kind="pbr", tex="terrazzo_tiles", tile=1.0, tint=(0.95, 0.92, 0.88), rough=0.6, preview=(0.55, 0.45, 0.4)),
     "terrazzo_green": dict(kind="pbr", tex="terrazzo_tiles", tile=1.0, tint=(0.55, 0.85, 0.75), rough=0.6, preview=(0.3, 0.5, 0.42), desat=True),
     "curb":           dict(kind="pbr", tex="dirty_concrete", tile=1.5, tint=(0.62, 0.61, 0.6), rough=0.55, preview=(0.45, 0.45, 0.44)),
-    "sidewalk":       dict(kind="wet", tex="concrete_pavement", tile=1.8, tint=(0.80, 0.79, 0.77), wetness=0.85, puddles=0.30, preview=(0.35, 0.35, 0.35)),
+    "sidewalk":       dict(kind="wet", tex="concrete_pavement", tile=2.7, tint=(0.80, 0.79, 0.77), wetness=0.85, puddles=0.39, preview=(0.35, 0.35, 0.35)),
     "asphalt_wet":    dict(kind="wet", tex="asphalt_02", tile=3.0, tint=(0.70, 0.70, 0.72), wetness=1.0, puddles=0.42, preview=(0.1, 0.1, 0.11)),
     # --- metals -----------------------------------------------------------------------------
     "roller_door":    dict(kind="pbr", tex="green_metal_rust", tile=1.0, tint=(0.62, 0.64, 0.66), rough=0.9, metal=0.3, desat=True, preview=(0.35, 0.37, 0.38)),

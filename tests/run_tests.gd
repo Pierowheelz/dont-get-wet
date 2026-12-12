@@ -1203,7 +1203,7 @@ func _tests() -> Array[Callable]:
 		_test_courier_slicker, _test_helicopters, _test_squalls, _test_skyway_terminal, _test_quiet_drive_by, _test_runners, _test_long_lane,
 		_test_dynamic_resolution, _test_menu_width,
 		_test_credits_scroll, _test_slider_saves, _test_shop_fits, _test_small_screen_text, _test_tree_cover,
-		_test_country_build, _test_suburban_build, _run_tests
+		_test_country_build, _test_suburban_build, _run_tests, _test_storefronts
 	]
 
 
@@ -1222,6 +1222,57 @@ func _run() -> void:
 	for i in range(shard[0], tests.size(), shard[1]):
 		await tests[i].call()
 	get_parent().finish(failures)
+
+
+func _test_storefronts() -> void:
+	var lv := await _street_with({})
+	var b: LevelBuilder = lv.builder
+	var lit := 0
+	var shut := 0
+	var boarded := 0
+	var dark := true
+	var fitted := true
+	var named := {"BARBER": "barber", "BIJOU": "cinema", "LAUNDROMAT": "laundromat",
+		"THORNE & SONS": "umbrella", "RADIO & TV": "television", "FLORIST": "florist"}
+	for lot: Dictionary in lv.data["lots"]:
+		var style: String = lot["style"]
+		if style != "shop_lit" and style not in LevelBuilder.Storefronts.CLOSED:
+			continue
+		var shop: Node3D
+		for node in b.root.get_children():
+			if node is Node3D and node.scene_file_path.begins_with("res://assets/buildings/") \
+					and node.position.y == 0.0 and node.position.x >= lot["x"] and node.position.x < lot["x"] + lot["w"]:
+				shop = node
+				break
+		if style == "shop_lit":
+			lit += 1
+			var tag: String = named.get(lot.get("sign", ""), "")
+			if tag != "":
+				var module := LevelBuilder.Storefronts.module(b, lot["sign"], lot["w"])
+				fitted = fitted and shop != null and tag in module["tags"] and shop.scene_file_path == module["scene"] \
+					and is_equal_approx(shop.scale.x * module["width"], lot["w"])
+		else:
+			shut += 1
+			if style == "boarded":
+				boarded += 1
+			if shop == null:
+				dark = false
+				continue
+			for lamp in shop.find_children("*", "Light3D", true, false):
+				dark = dark and not lamp.visible
+			for mi: MeshInstance3D in shop.find_children("*", "MeshInstance3D", true, false):
+				for i in mi.mesh.get_surface_count():
+					var mat := mi.get_active_material(i) as StandardMaterial3D
+					dark = dark and (not mat or not mat.emission_enabled)
+	check(lit > 0 and absi(lit - shut) <= 1 and boarded >= 4, "Main Street has %d lit and %d closed shops, %d boarded" % [lit, shut, boarded])
+	check(dark, "closed shop units have no visible lamps or emissive materials")
+	check(fitted, "the specialist displays fit their named premises")
+	check(b.pavement.get_shader_parameter("cover_map") == lv.rain_fx._mat.get_shader_parameter("cover_map"),
+		"pavement ripples follow the street's rain cover map")
+	check(b.pavement.get_shader_parameter("albedo_tex") is Texture2D and
+		b.pavement.get_shader_parameter("puddle_noise") is Texture2D,
+		"the street keeps its paving texture and standing water mask under cover")
+	await _drop_street(lv)
 
 
 func _test_exposure() -> void:

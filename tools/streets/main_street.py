@@ -3,7 +3,7 @@
 from street import Street
 
 s = Street("main_street", "Main Street",
-           "The old downtown, on your way to work. Most shops are shuttered, but the awnings still hold.",
+           "The old downtown, on your way to work. Half the shops are closed, but the awnings still hold.",
            aesthetic="rundown", neon=0.0, rain=[[0.0, 0.8], [0.5, 1.0], [1.0, 1.05]],
            wind=[[0.0, 0.0], [1.0, 0.0]])
 
@@ -15,10 +15,10 @@ s.lot("tickets", 4, "doorway", "arcade", sign="TICKETS", floors=3)
 s.lot("candy", 4, "shop_lit", "arcade", sign="CANDY", floors=3)
 # 2. First gaps: open the umbrella
 s.lot("alley1", 2.5, "wall", "none", floors=2)
-s.lot("hats", 5, "shop_dark", "awning", sign="HATS", color="green", floors=2)
+s.lot("hats", 5, "boarded", "awning", sign="HATS", color="green", floors=2)
 s.lot("thorne", 6, "shop_lit", "awning", sign="THORNE & SONS", color="teal", floors=3)
 s.lot("lot1", 4, "vacant", "none", floors=0)
-s.lot("radio", 6, "shuttered", "awning", sign="RADIO & TV", color="orange", floors=2)
+s.lot("radio", 6, "shop_lit", "awning", sign="RADIO & TV", color="orange", floors=2)
 s.lot("shoes", 4, "shop_lit", "awning", sign="SHOES", color="brown", floors=2)
 s.lot("alley2", 3, "wall", "none", floors=3)
 s.lot("tailor", 5, "shop_dark", "awning", sign="TAILOR", color="blue", floors=2)
@@ -34,9 +34,9 @@ s.lot("lounge", 4, "shop_dark", "balcony", sign="LOUNGE", floors=5)
 s.lot("bank", 8, "shuttered", "awning", sign="SAVINGS & LOAN", color="green", floors=3)
 s.lot("pipe", 1.5, "wall", "none", floors=3)
 s.lot("barber", 5, "shop_lit", "awning", sign="BARBER", color="red", floors=2)
-s.lot("deli", 5, "shop_dark", "awning", sign="DELI", color="teal", floors=2, tears=[[2.0, 3.2]])
+s.lot("deli", 5, "boarded", "awning", sign="DELI", color="teal", floors=2, tears=[[2.0, 3.2]])
 s.lot("lot2", 5, "vacant", "none", floors=0)
-s.lot("books", 6, "shop_dark", "awning", sign="BOOKS", color="brown", floors=2)
+s.lot("books", 6, "boarded", "awning", sign="BOOKS", color="brown", floors=2)
 s.lot("photo", 4, "shop_lit", "awning", sign="PHOTO", color="blue", floors=3)
 # 5. Oak Street: the puddle crossing, then recover
 s.xing("oak", 8)
@@ -48,12 +48,12 @@ s.lot("palace", 12, "vacant", "none", floors=0)
 s.lot("laundro", 6, "shop_lit", "awning", sign="LAUNDROMAT", color="blue", floors=2)
 s.lot("alley4", 4, "wall", "none", floors=2)
 s.lot("flats", 8, "boarded", "balcony", floors=3)
-s.lot("loans", 5, "shop_lit", "awning", sign="LOANS", color="green", floors=2)
+s.lot("loans", 5, "boarded", "awning", sign="LOANS", color="green", floors=2)
 s.lot("lot3", 7, "vacant", "none", floors=0)
 s.lot("liquor", 4, "shop_lit", "awning", sign="LIQUOR", color="red", floors=2)
 s.lot("alley5", 4, "wall", "none", floors=2)
 s.lot("florist", 4, "shop_lit", "awning", sign="FLORIST", color="green", floors=2)
-s.lot("tobacco", 4, "shop_dark", "awning", sign="TOBACCO", color="brown", floors=2)
+s.lot("tobacco", 4, "boarded", "awning", sign="TOBACCO", color="brown", floors=2)
 # 7. Pawn Row: the broken awnings before the inn (final exam)
 s.lot("pawn", 6, "shop_lit", "awning", sign="PAWN", color="orange", floors=3, tears=[[1.2, 2.2], [3.8, 4.8]])
 s.lot("records", 4, "shuttered", "awning", sign="RECORDS", color="teal", floors=2, tears=[[1.4, 2.4]])

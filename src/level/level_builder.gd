@@ -4,6 +4,7 @@ extends RefCounted
 ## Cover geometry gets StaticBody3D colliders on the `cover` physics layer — the rain model is driven
 ## entirely by these colliders, so what you see is what blocks the rain.
 
+const Storefronts = preload("res://src/level/storefronts.gd")
 const COVER_LAYER := 1 << 1
 const SIDEWALK_W := 3.5
 const ROAD_Y := -0.16
@@ -82,14 +83,17 @@ var root: Node3D
 var data: Dictionary
 var rng := RandomNumberGenerator.new()
 var kit: Dictionary = {}            # active era's kit: kind -> style -> Array of module dicts
+var shop_modules: Array[Dictionary] = []
 var _kits: Dictionary = {}          # era ("60s", "retro") -> kit
 var props_kit: Dictionary = {}      # id -> prop dict
+var foreground_posts: Array[MeshInstance3D] = []
 var lit_windows: Array = []         # [Vector3 position, Color] for lights
 var inn_door_x := -1.0              # world x of the inn door (from the kit), -1 if unknown
 var sign_font: Font
 var _mats := {}
 var _awning_shader: Shader
 var _scene_cache := {}
+var pavement: ShaderMaterial
 var _drip_meshes := {}             # drip density -> QuadMesh
 var _fin_canopies: Array = []      # canopies with frame "fins", for FinBuilder once the signs are up
 var _sign_rects: Array[Rect2] = [] # each sign's face on the facade, in x and y
@@ -219,7 +223,11 @@ func cover_map() -> Array:
 	if suburban():
 		SuburbanBuilder.cover_map(self, img, x0)
 	var tex := ImageTexture.create_from_image(img)
-	return [tex, Vector4(x0, COVER_Z0, w / COVER_RES, COVER_Z1 - COVER_Z0)]
+	var rect := Vector4(x0, COVER_Z0, w / COVER_RES, COVER_Z1 - COVER_Z0)
+	if pavement:
+		pavement.set_shader_parameter("cover_map", tex)
+		pavement.set_shader_parameter("cover_rect", rect)
+	return [tex, rect]
 
 
 ## Local [x0, x1] spans of an awning lot's canvas, around its tears.
@@ -412,6 +420,8 @@ func _load_kits() -> void:
 			for m in d.get("modules", []):
 				if not ResourceLoader.exists(m["scene"]):
 					continue
+				if m.get("style") in ["shop_lit", "display"]:
+					shop_modules.append(m)
 				var ok: Array = m.get("aesthetics", [])
 				if not ok.is_empty() and not ok.has(aes) and not (aes == "neon" and ok.has("rundown_neon")):
 					continue
@@ -442,8 +452,13 @@ func _build_ground() -> void:
 	var x0 := -30.0
 	var x1 := L + 30.0
 	var sidewalk := _material_res("sidewalk", _mat("sidewalk", Color(0.36, 0.35, 0.34), 0.25))
+	if sidewalk is ShaderMaterial:
+		pavement = sidewalk.duplicate()
+		sidewalk = pavement
 	var curb := _material_res("curb", _mat("curb", Color(0.45, 0.44, 0.42), 0.4))
 	var road := _material_res("asphalt_wet", _mat("road", Color(0.07, 0.07, 0.08), 0.12))
+	var flow := ShaderMaterial.new()
+	flow.shader = preload("res://src/fx/kerb_water.gdshader")
 	# Sidewalk pieces between crossings.
 	var cuts: Array = []
 	for c in data.get("crossings", []):
@@ -451,6 +466,15 @@ func _build_ground() -> void:
 	var sx := x0
 	for c in cuts + [[x1, x1]]:
 		var ex: float = c[0]
+		if ex > sx:
+			var strip := PlaneMesh.new()
+			strip.size = Vector2(ex - sx, 0.37)
+			var water := MeshInstance3D.new()
+			water.mesh = strip
+			water.material_override = flow
+			water.position = Vector3((sx + ex) * 0.5, ROAD_Y + 0.012, SIDEWALK_W + 0.19)
+			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(water)
 		if ex > sx and suburban():
 			SuburbanBuilder.ground(self, sx, ex)   # a footpath and a nature strip instead of a pavement
 		elif ex > sx:
@@ -496,6 +520,7 @@ func _build_lot(lot: Dictionary) -> void:
 	var w: float = lot["w"]
 	var style: String = lot.get("style", "wall")
 	var floors: int = int(lot.get("floors", 2))
+	var closed := style in Storefronts.CLOSED
 	if style == "vacant":
 		_build_vacant(x, w)
 	elif style == "forecourt":
@@ -516,12 +541,18 @@ func _build_lot(lot: Dictionary) -> void:
 		"awning":
 			var aw := _pick_awning_style(lot, era)
 			_awning_style_at[x] = aw
-			_build_awning(x, w, lot.get("tears", []), lot.get("awning_color", "red"), AWNING_STYLES[aw],
+			var design: Dictionary = AWNING_STYLES[aw]
+			if closed:
+				design = design.duplicate()
+				design["glow"] = false
+				if design["frame"] in ["bulbs", "fins"]:
+					design["frame"] = "chrome_edge"
+			_build_awning(x, w, lot.get("tears", []), lot.get("awning_color", "red"), design,
 				NEON_COLORS[_lot_hash(x, "glow") % NEON_COLORS.size()], _collapses_on(x, AWNING_STYLES[aw]))
 		"balcony":
-			_build_slab(x, w, BALCONY_Y, 2.4, false)
+			_build_slab(x, w, BALCONY_Y, 2.4, false, not closed)
 		"arcade":
-			_build_slab(x, w, ARCADE_Y, 2.9, true)
+			_build_slab(x, w, ARCADE_Y, 2.9, true, not closed)
 		"walkway":
 			RoadsideBuilder.walkway(self, x, w)
 		"canopy":
@@ -537,10 +568,10 @@ func _build_lot(lot: Dictionary) -> void:
 	var drawn_sign: bool = style in ["vacant", "forecourt", "motel"] + ModernBuilder.STYLES + CountryBuilder.STYLES or style == "inn" and country() \
 		or SuburbanBuilder.draws(self, style)
 	if lot.has("sign") and not drawn_sign and not under_viaduct:   # a railway viaduct hides an awning lot's sign
-		_build_sign(x, w, String(lot["sign"]), style, bool(lot.get("neon", false)))
+		_build_sign(x, w, String(lot["sign"]), style, not closed and bool(lot.get("neon", false)))
 	# Rolled before the skyway test, so a street without skyways rolls exactly as it always has.
 	var clear: bool = not SkywayBuilder.under(data, x + w * 0.5) and not ModernBuilder.STYLES.has(style)
-	if style != "vacant" and rng.randf() < float(data.get("neon", 0.0)) * 0.45 and clear:
+	if style != "vacant" and rng.randf() < float(data.get("neon", 0.0)) * 0.45 and clear and not closed:
 		_build_holo(x, w, floors)
 	if style != "vacant" and floors >= 1 and w >= 6.0 and rng.randf() < float(data.get("neon", 0.0)) * 0.5 and clear:
 		var cid := "overhead_cables_10" if w >= 10.0 else "overhead_cables_6"
@@ -559,7 +590,7 @@ func _wall_color() -> Color:
 
 func _build_facade(x: float, w: float, style: String, floors: int, lot: Dictionary) -> void:
 	var height := 4.0 + floors * 3.2
-	if _kit_facade(x, w, style, floors):
+	if _kit_facade(x, w, style, floors, lot.get("sign", "")):
 		return
 	var wall := _mat("wall_%d" % (rng.randi() % 6), _wall_color(), 0.9)
 	var depth := 9.0
@@ -605,7 +636,7 @@ func _build_facade(x: float, w: float, style: String, floors: int, lot: Dictiona
 			_box(Vector3(1.3, 0.12, 0.25), Vector3(wx, wy - 0.86, -0.2), trim)
 
 
-func _kit_facade(x: float, w: float, style: String, floors: int) -> bool:
+func _kit_facade(x: float, w: float, style: String, floors: int, text: String) -> bool:
 	if not kit.has("ground"):
 		return false
 	var grounds: Dictionary = kit["ground"]
@@ -615,6 +646,10 @@ func _kit_facade(x: float, w: float, style: String, floors: int) -> bool:
 	# Fill width with the widest modules that fit, padding with fillers.
 	var placed := 0.0
 	var parts: Array = []
+	var shop := Storefronts.module(self, text, w) if style == "shop_lit" else {}
+	if not shop.is_empty():
+		parts.append([shop, 0.0])
+		placed = w
 	var guard := 0
 	while w - placed > 0.29 and guard < 12:
 		guard += 1
@@ -626,6 +661,8 @@ func _kit_facade(x: float, w: float, style: String, floors: int) -> bool:
 				best = m
 		if best.is_empty():
 			for st in grounds:
+				if st in ["display", "inn", "shop_lit", "gas_station"]:
+					continue
 				for m in grounds[st]:
 					if float(m["width"]) <= w - placed + 0.01 and (best.is_empty() or float(m["width"]) > float(best["width"])):
 						best = m
@@ -639,6 +676,12 @@ func _kit_facade(x: float, w: float, style: String, floors: int) -> bool:
 		var n := _instance(p[0]["scene"])
 		if n:
 			n.position = Vector3(x + pad + p[1], 0, 0)
+			if not shop.is_empty():
+				n.scale.x = w / float(shop["width"])
+			if style == "shop_lit" or style in Storefronts.CLOSED:
+				Storefronts.dress(self, n, style, p[0])
+				if style == "shop_lit" and p[0]["era"] == "60s" and is_same(kit, _kits.get("retro")):
+					Storefronts.neon_trim(self, x, w)
 			root.add_child(n)
 			if p[0].has("door") and inn_door_x < 0.0:
 				inn_door_x = x + pad + float(p[1]) + float(p[0]["door"][0])
@@ -684,8 +727,8 @@ func _kit_facade(x: float, w: float, style: String, floors: int) -> bool:
 			cx += float(cap["width"])
 	# Back mass so the building has depth when seen from crossings.
 	var height := 4.0 + floors * 3.2
-	# Inset from the lot edges so its faces never sit coplanar with kit/side-wall faces (z-fighting).
-	_box(Vector3(maxf(w - 0.24, 0.1), height - 0.05, 8.0), Vector3(x + w * 0.5, height * 0.5 - 0.03, -4.7),
+	# Keep the front at z=-3.1, behind the deepest lobby (-3.0), and the rear at -8.7.
+	_box(Vector3(maxf(w - 0.24, 0.1), height - 0.05, 5.6), Vector3(x + w * 0.5, height * 0.5 - 0.03, -5.9),
 		_material_res("brick_brown", _mat("back", Color(0.3, 0.24, 0.2), 0.9)))
 	return true
 
@@ -1086,7 +1129,7 @@ func _drips(a: float, b: float, y: float, z: float, density := 1.0, life := 0.75
 	if w < 0.3:
 		return
 	var p := GPUParticles3D.new()
-	p.amount = maxi(4, int(w * 14.0 * density))
+	p.amount = maxi(4, int(w * 18.0 * density))
 	p.lifetime = life
 	p.randomness = 0.5
 	var pm := ParticleProcessMaterial.new()
@@ -1102,12 +1145,13 @@ func _drips(a: float, b: float, y: float, z: float, density := 1.0, life := 0.75
 	p.process_material = pm
 	if not _drip_meshes.has(density):
 		var mesh := QuadMesh.new()
-		mesh.size = Vector2(0.018, 0.16)
+		mesh.size = Vector2(0.013, 0.115)
 		var dm := StandardMaterial3D.new()
 		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		dm.albedo_color = Color(0.75, 0.82, 0.95, 0.55 * density)
+		dm.albedo_color = Color(0.75, 0.82, 0.95, 0.46 * density)
+		dm.billboard_keep_scale = true
 		dm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 		mesh.material = dm
 		_drip_meshes[density] = mesh
@@ -1117,7 +1161,7 @@ func _drips(a: float, b: float, y: float, z: float, density := 1.0, life := 0.75
 	root.add_child(p)
 
 
-func _build_slab(x: float, w: float, y: float, depth: float, columns: bool) -> void:
+func _build_slab(x: float, w: float, y: float, depth: float, columns: bool, lit := true) -> void:
 	# Pale painted concrete with a moulded fascia, lit from below by the shopfront, so it reads
 	# as a balcony/arcade and not a black void.
 	var conc := _mat("slab_paint", Color(0.62, 0.58, 0.52), 0.7)
@@ -1134,17 +1178,18 @@ func _build_slab(x: float, w: float, y: float, depth: float, columns: bool) -> v
 		px += 0.3
 	_cover_box(Vector3(w, 0.28, depth), Transform3D(Basis(), Vector3(x + w * 0.5, y, depth * 0.5)))
 	_drips(x, x + w, y - 0.15, depth + 0.02)
-	var under := OmniLight3D.new()
-	under.light_color = Color(1.0, 0.8, 0.6)
-	under.light_energy = 0.5
-	under.omni_range = 3.0
-	under.light_volumetric_fog_energy = 0.0
-	under.position = Vector3(x + w * 0.5, y - 0.6, depth * 0.6)
-	root.add_child(under)
+	if lit:
+		var under := OmniLight3D.new()
+		under.light_color = Color(1.0, 0.8, 0.6)
+		under.light_energy = 0.5
+		under.omni_range = 3.0
+		under.light_volumetric_fog_energy = 0.0
+		under.position = Vector3(x + w * 0.5, y - 0.6, depth * 0.6)
+		root.add_child(under)
 	if columns:
 		var cx := x + 0.3
 		while cx < x + w:
-			_box(Vector3(0.3, y, 0.3), Vector3(cx, y * 0.5, depth - 0.2), conc)
+			foreground_posts.append(_box(Vector3(0.3, y, 0.3), Vector3(cx, y * 0.5, depth - 0.2), conc))
 			cx += 3.5
 
 
@@ -1156,6 +1201,8 @@ const NEON_COLORS := [Color(0.2, 1.0, 0.95), Color(1.0, 0.25, 0.75), Color(1.0, 
 func _build_sign(x: float, w: float, text: String, style: String, neon: bool) -> void:
 	if neon:
 		_build_neon(x, w, text)
+		return
+	if Storefronts.painted_sign(self, x, w, text, style):
 		return
 	var lbl := Label3D.new()
 	lbl.text = text
@@ -1518,6 +1565,8 @@ func _build_prop(p: Dictionary) -> void:
 			n.position = Vector3(x, 0, z)
 			root.add_child(n)
 			if id == "lamp_post":
+				for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+					foreground_posts.append(mi)
 				_lamp_light(x)
 			return
 	# Greybox fallbacks
