@@ -562,12 +562,14 @@ func _load_street(id: String, from_checkpoint: bool, duel: bool) -> void:
 	# threads crashes or deadlocks it. _notification defers the quit until they finish.
 	get_tree().auto_accept_quit = false
 	current_level = id
-	_show_loading(id)
+	var card_seconds := _show_loading(id)
 	# Freeze whatever is behind the card (e.g. the level being restarted) while we build, and keep
 	# its focused buttons from firing from the keyboard or a pad.
 	get_tree().paused = true
 	get_viewport().gui_disable_input = true
 	await get_tree().process_frame
+	# Count time spent building towards the minimum, starting with the card's first frame.
+	var card_until := Time.get_ticks_msec() + ceili(card_seconds * 1000.0)
 	# Build the street on a worker thread (off-tree node construction is thread-safe) so the
 	# loading card keeps animating; the level picks the finished world up in its _ready.
 	Tun.reload()
@@ -584,12 +586,15 @@ func _load_street(id: String, from_checkpoint: bool, duel: bool) -> void:
 	while not WorkerThreadPool.is_task_completed(task):
 		await get_tree().process_frame
 	WorkerThreadPool.wait_for_task_completion(task)
-	Engine.max_fps = fps_was
 	# Character scenes loaded on loader threads meanwhile; hold them until the level has used
 	# them (its load() calls hit the cache instead of blocking).
 	_held = []
 	for path in scenes:
 		_held.append(ResourceLoader.load_threaded_get(path))
+	# Keep the walker animating, input locked and the street clock stopped on fast loads.
+	while not _quit_pending and Time.get_ticks_msec() < card_until:
+		await get_tree().process_frame
+	Engine.max_fps = fps_was
 	var scene := _held[0] as PackedScene     # level.tscn is first in _level_scenes()
 	get_tree().auto_accept_quit = true
 	if _quit_pending:
@@ -618,9 +623,15 @@ func _notification(what: int) -> void:
 var _loading: CanvasLayer
 
 
-## A black card with the street name and the street's `load` line, shown while a level builds; the
-## level's HUD fades in over it.
-func _show_loading(id: String) -> void:
+## Allow a second for the street name and three words per second for the line.
+## Even when muted, leave the card up for the full recording plus a short beat.
+static func loading_seconds(line: String, voice_seconds: float) -> float:
+	var reading := 1.0 + line.split(" ", false).size() / 3.0
+	return maxf(2.0, maxf(reading, voice_seconds + 0.25))
+
+
+## Show the loading card and return its minimum display time in seconds.
+func _show_loading(id: String) -> float:
 	if _loading == null:
 		_loading = CanvasLayer.new()
 		_loading.layer = 100
@@ -660,23 +671,28 @@ func _show_loading(id: String) -> void:
 	var node: Dictionary = nodes.get(id, {})
 	var street := String(node.get("name", ""))
 	(_loading.get_node("ColorRect/Label") as Label).text = ("Walking to %s…" % street) if street != "" else "Loading…"
-	(_loading.get_node("ColorRect/Line") as Label).text = "First to 100% wet loses." if deathmatch else String(node.get("load", ""))
+	var caption := "First to 100% wet loses." if deathmatch else String(node.get("load", ""))
+	(_loading.get_node("ColorRect/Line") as Label).text = caption
 	_loading.visible = true
 	_narrator.stop()
-	if not deathmatch and not resuming and node.has("load"):
+	var voice_seconds := 0.0
+	if not deathmatch and not caption.is_empty():
 		_narrator.process_mode = Node.PROCESS_MODE_ALWAYS
-		narrate(id, "load")
+		voice_seconds = narrate(id, "load")
+	return loading_seconds(caption, voice_seconds)
 
 
-## The load line can finish over the first steps on a fast machine. No wait or network at runtime.
-func narrate(id: String, card: String) -> void:
-	if not settings["narration"] or settings["sfx"] <= 0.0:
-		return
+## Return the clip length for card timing, independent of playback settings.
+func narrate(id: String, card: String) -> float:
 	var path := "res://assets/audio/narration/%s_%s.ogg" % [id, card]
-	if ResourceLoader.exists(path):
-		_narrator.stream = load(path)
+	if not ResourceLoader.exists(path):
+		return 0.0
+	var clip := load(path) as AudioStream
+	if settings["narration"] and settings["sfx"] > 0.0 and not (card == "load" and resuming):
+		_narrator.stream = clip
 		_narrator.volume_linear = settings["sfx"]
 		_narrator.play()
+	return clip.get_length()
 
 
 func hide_loading() -> void:

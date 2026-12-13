@@ -95,8 +95,11 @@ func _test_street_text() -> void:
 	var line_lbl: Label = Game._loading.get_node("ColorRect/Line")
 	check(name_lbl.text == "Walking to Test Lane…" and line_lbl.text == "Nobody followed you.",
 		"the loading card shows the street's load line under its name: %s / %s" % [name_lbl.text, line_lbl.text])
-	Game._show_loading("main_street")
-	check(line_lbl.text == "", "a street without a load line shows only its name")
+	var title_only := Game._show_loading("main_street")
+	check(line_lbl.text == "" and title_only >= 2.0, "even a street name alone gets two seconds")
+	check(Game.loading_seconds("One two three four five six seven eight nine.", 0.0) >= 4.0,
+		"a longer caption with no recording gets time for its words")
+	check(Game.loading_seconds("Short.", 5.0) > 5.0, "a long recording holds the card past the last word")
 	Game.hide_loading()
 	var seen := {}
 	for i in 40:
@@ -118,15 +121,27 @@ func _test_street_text() -> void:
 				missing.append([id, card])
 	check(missing.is_empty(), "all story cards have a voice clip, missing %s" % [missing])
 	Game.settings["narration"] = true
-	Game._show_loading("atomic_avenue")
+	var spoken := Game._show_loading("atomic_avenue")
 	check(Game._narrator.playing and Game._narrator.stream.resource_path.ends_with("atomic_avenue_load.ogg"),
 		"optional narration plays the matching loading line")
+	check(spoken >= Game._narrator.stream.get_length() + 0.25, "the loading card covers the slower voice and its tail")
 	Game.hide_loading()
 	Game.narrate("atomic_avenue", "outro")
 	check(Game._narrator.stream.resource_path.ends_with("atomic_avenue_outro.ogg"), "the outro uses its own clip")
 	Game.settings["narration"] = false
-	Game._show_loading("atomic_avenue")
-	check(not Game._narrator.playing, "narration off keeps the card silent")
+	var silent := Game._show_loading("atomic_avenue")
+	check(not Game._narrator.playing and is_equal_approx(silent, spoken), "muting narration preserves reading time")
+	Game.settings["narration"] = true
+	Game.resuming = true
+	var resumed := Game._show_loading("atomic_avenue")
+	check(not Game._narrator.playing and is_equal_approx(resumed, spoken), "checkpoint loads keep the card but skip the voice")
+	Game.resuming = false
+	Game.deathmatch = true
+	var duel := Game._show_loading("atomic_avenue")
+	check(not Game._narrator.playing and is_equal_approx(duel, Game.loading_seconds("First to 100% wet loses.", 0.0)),
+		"deathmatch times its own instruction without the campaign voice")
+	Game.deathmatch = false
+	Game.settings["narration"] = false
 	Game.hide_loading()
 
 

@@ -335,8 +335,16 @@ if it soaks him within 1.5 s.
 
 **Card narration.** After editing `load` or `outro`, run
 `python tools/audio/narration.py MODEL_DIR STREET_ID` and reimport in Godot. The script lists
-the offline model files. Check the clips in `assets/audio/narration/` with Card narration on.
-Leave either field out for a silent card.
+the offline model files. `READINGS` in that script matches the exact text, joining multiline
+cards with a space. New wording falls back to automatic pronunciation. For a directed take,
+mark primary stress with `ˈ`, secondary stress with `ˌ` and a longer pause with `|`. The word
+times in seconds give stressed vowels a small lift through the telephone effect. Recheck
+those times after changing the phrasing or speed. Listen to the clips in
+`assets/audio/narration/` with Card narration on.
+Leave either field out for a silent card. Loading cards stay up for at least two seconds.
+Allow one second for the street name plus one third of a second per word in `load`.
+The game also allows the full recording plus a quarter second, even with narration off.
+Street construction runs during that time.
 
 **`track`** (`x0`, `x1`, `style`, `gap`; `s.track(gap=(10, 25))`) is an elevated monorail beam along the
 street, just in front of the walker's line. `s.track()` runs it from 40 m before the street to 40 m past
