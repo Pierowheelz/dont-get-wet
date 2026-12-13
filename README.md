@@ -119,12 +119,27 @@ Content interfaces: [`docs/CONTRACTS.md`](docs/CONTRACTS.md).
 
 ### Running from source
 
+You need Godot 4.7 on your `PATH` as `godot`. Run these from the project folder:
+
 ```sh
-godot --path .                 # play (opens the main menu)
-godot --path . --editor        # open in the editor
+godot --headless --path . --import            # import assets and register script classes
+godot --path .                                # play (opens the main menu)
+godot --path . -- --level=main_street         # jump straight into a street (debug args go after --)
+godot --path . --editor                       # open in the editor
 ```
 
-Builds: export the **Linux** and **Windows Desktop** presets (to `build/linux/` and `build/windows/`).
+Run the import after a fresh clone and after every pull. `godot --path .` does not import, and
+`.godot/` (the import cache) is not in git, so new scripts or assets fail to load. The game then
+shows a blank screen, and the terminal reports parse errors such as `Identifier "ConfirmDialog" not
+declared`. Opening the editor also imports.
+
+Builds (export templates for 4.7 must be installed):
+
+```sh
+mkdir -p build/linux build/windows
+godot --headless --path . --export-release "Linux" build/linux/DontGetWet.x86_64
+godot --headless --path . --export-release "Windows Desktop" build/windows/DontGetWet.exe
+```
 
 ### Tools
 
