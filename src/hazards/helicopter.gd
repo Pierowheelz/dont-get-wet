@@ -249,7 +249,7 @@ func _process(delta: float) -> void:
 		launch(_next, level.elapsed)
 		_next += 1
 	if playing and level.rotor_eta(p.position.x, level.elapsed) < HINT_S:
-		level.hint_once("rotor", "Rotor wash! It blows the rain in under cover. Umbrella up ({umbrella}).", 4.5)
+		level.teach_once("rotor", "Rotor wash! It blows the rain in under cover. Umbrella up ({umbrella}).", 4.5)
 	var t: float = level.elapsed + _extra
 	var cam: Camera3D = level.camera
 	var cx := cam.global_position.x if cam else p.position.x

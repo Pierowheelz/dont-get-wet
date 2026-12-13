@@ -36,7 +36,7 @@ var _sound: UISound
 var _hint_t := 0.0
 var _hint_template := ""
 var _hint_tween: Tween
-var _tutorial: Array = []   # [play seconds, text] still to show
+var _tutorial: Array = []   # [play seconds, lesson, text] still to show
 var _play_t := 0.0          # seconds of unpaused play since the street started
 var _wet := 0.0          # displayed (smoothed) 0..1
 var _sta := 1.0
@@ -160,11 +160,11 @@ func _ready() -> void:
 func _show_tutorial() -> void:
 	# {action} tokens resolve when each line shows (and re-resolve if the device changes).
 	var lines := [
-		[1.0, "Rain soaks you wherever the sky is open."],
-		[6.0, "{umbrella} — open the umbrella. It takes a moment."],
-		[13.0, "Close it under cover: stamina recovers while it's closed."],
-		[20.0, "{hurry} — hurry (costs stamina).   {tilt} — tilt the umbrella."],
-		[28.0, "Need to wait? Hold {stop} to stand still."],
+		[1.0, "rain", "Rain soaks you wherever the sky is open."],
+		[9.0, "open", "{umbrella} — open the umbrella. It takes a moment."],
+		[17.0, "close", "Close it under cover: stamina recovers while it's closed."],
+		[25.0, "hurry", "{hurry} — hurry (costs stamina).   {tilt} — tilt the umbrella."],
+		[33.0, "wait", "Need to wait? Hold {stop} to stand still."],
 	]
 	_tutorial = lines
 
@@ -174,7 +174,7 @@ func hint(text: String, duration := 3.0) -> void:
 	if st == Player.State.DEFEATED or st == Player.State.ENTERING or st == Player.State.DONE:
 		return
 	_hint_template = text
-	_hint_t = duration
+	_hint_t = duration * 1.5
 	_render_hint()
 	if _hint_tween:
 		_hint_tween.kill()
@@ -210,7 +210,8 @@ func _process(delta: float) -> void:
 	if not get_tree().paused:
 		_play_t += delta
 		while not _tutorial.is_empty() and _play_t >= _tutorial[0][0]:
-			hint(_tutorial.pop_front()[1], 5.0)
+			var line: Array = _tutorial.pop_front()
+			level.teach_once(line[1], line[2], 5.0)
 		if _hint_t > 0.0:
 			_hint_t -= delta
 			if _hint_t < 0.6:
@@ -634,6 +635,8 @@ func show_result(r: Dictionary) -> void:
 	var tw := create_tween()
 	tw.tween_interval(0.25)
 	tw.tween_property(card, "modulate:a", 1.0, 0.4)
+	if outro != "":
+		tw.tween_callback(Game.narrate.bind(level.level_id, "outro"))
 	tw.tween_callback(func() -> void: _reveal(row_a))
 	tw.tween_interval(0.35)
 	tw.tween_callback(func() -> void: _reveal(row_b))

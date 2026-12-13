@@ -41,11 +41,14 @@ var last_result: Dictionary = {}
 var checkpoint: Dictionary = {}     # latest checkpoint of the level being played (Level._take_checkpoint); memory only, never saved
 var resuming := false               # play_level(id, true) asked the next Level to restore `checkpoint`
 var checkpoint_restarts := 0        # checkpoint resumes since the level was last started over; each costs score
-var settings := {"painterly": true, "music": 0.7, "sfx": 1.0, "touch_controls": false, "low_quality": false, "fullscreen": true,
+var settings := {"painterly": true, "music": 0.7, "sfx": 1.0, "narration": false, "touch_controls": false, "low_quality": false, "fullscreen": true,
 		"graphics_checked": false}   # graphics_checked: GraphicsCheck has run, or the player set Low graphics
+var _narrator := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(&"Master"), 0.8)
+	add_child(_narrator)
 	_load_index()
 	var args := OS.get_cmdline_user_args()
 	_fps_log = args.has("--fps-log")
@@ -659,9 +662,25 @@ func _show_loading(id: String) -> void:
 	(_loading.get_node("ColorRect/Label") as Label).text = ("Walking to %s…" % street) if street != "" else "Loading…"
 	(_loading.get_node("ColorRect/Line") as Label).text = "First to 100% wet loses." if deathmatch else String(node.get("load", ""))
 	_loading.visible = true
+	_narrator.stop()
+	if not deathmatch and not resuming and node.has("load"):
+		_narrator.process_mode = Node.PROCESS_MODE_ALWAYS
+		narrate(id, "load")
+
+
+## The load line can finish over the first steps on a fast machine. No wait or network at runtime.
+func narrate(id: String, card: String) -> void:
+	if not settings["narration"] or settings["sfx"] <= 0.0:
+		return
+	var path := "res://assets/audio/narration/%s_%s.ogg" % [id, card]
+	if ResourceLoader.exists(path):
+		_narrator.stream = load(path)
+		_narrator.volume_linear = settings["sfx"]
+		_narrator.play()
 
 
 func hide_loading() -> void:
+	_narrator.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if _loading:
 		_loading.visible = false
 	_held = []
@@ -683,6 +702,7 @@ func _level_scenes() -> PackedStringArray:
 func goto_map() -> void:
 	if _building:
 		return
+	_narrator.stop()
 	deathmatch = false
 	checkpoint = {}
 	get_tree().paused = false
@@ -712,6 +732,7 @@ func open_feedback() -> String:
 func goto_menu(choose_street := false) -> void:
 	if _building:
 		return
+	_narrator.stop()
 	deathmatch = false
 	pick_duel_street = choose_street
 	checkpoint = {}

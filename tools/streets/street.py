@@ -96,9 +96,12 @@ class Street:
             f["facing"] = facing
         self.figures.append(f)
 
-    def hint(self, x, text, dur=4.0):
-        """A HUD line shown once per attempt as the walker passes x. Takes the {stop}/{hurry}/... tokens."""
-        self.hints.append({"x": round(x, 2), "text": text, "dur": dur})
+    def hint(self, x, text, dur=4.0, lesson=None):
+        """A HUD line shown as the walker passes x. Give a tutorial a lesson key to show it once per run."""
+        hint = {"x": round(x, 2), "text": text, "dur": dur}
+        if lesson:
+            hint["lesson"] = lesson
+        self.hints.append(hint)
 
     def follower(self, x, hold):
         """The follower walks in from the left edge when the walker passes x and holds there for hold s."""

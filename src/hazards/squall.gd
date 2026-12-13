@@ -170,7 +170,7 @@ func _process(delta: float) -> void:
 	while playing and _next < entries.size() and p.position.x >= entries[_next]["x"]:
 		launch(_next, level.elapsed)
 		_next += 1
-		level.hint_once("gust", "A gust. Umbrella up under the trees ({umbrella}).", HINT_DUR)
+		level.teach_once("gust", "A gust. Umbrella up under the trees ({umbrella}).", HINT_DUR)
 	var t: float = level.elapsed + _extra
 	var cam: Camera3D = level.camera
 	var cx := cam.global_position.x if cam else p.position.x

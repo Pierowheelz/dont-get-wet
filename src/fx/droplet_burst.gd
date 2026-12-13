@@ -53,6 +53,7 @@ var _alive: Array[bool] = []
 var _spent: Array[bool] = []
 var _from := PackedVector3Array()
 var _reach := PackedFloat32Array()
+var _water_per_drop := 0.0    # shots recovered if caught, before distance falloff
 var _live := 0
 var _t := 0.0
 var _mm: MultiMeshInstance3D
@@ -74,6 +75,12 @@ static func spawn(p_level: Node, starts: PackedVector3Array, velocities: PackedV
 		b._alive.append(true)
 		b._spent.append(false)
 	b._live = starts.size()
+	if b._live > 0:
+		if b.cause == &"shot":
+			b._water_per_drop = Tun.f("gun_refill_shot") / b._live
+		elif b.cause == &"splash" and Tun.f("wet_car_splash") > 0.0:
+			# Drive-bys divide one splash across several smaller bursts.
+			b._water_per_drop = Tun.f("gun_refill_splash") * b.amount / Tun.f("wet_car_splash") / b._live
 	if b.reach > 0.0:
 		for i in starts.size():
 			b._reach.append(b.reach * (1.0 - randf() * b.reach_jitter))
@@ -201,15 +208,21 @@ func _meet(i: int, a: Vector3, b: Vector3, space: PhysicsDirectSpaceState3D, got
 	q.hit_back_faces = true
 	var h := space.intersect_ray(q)
 	if not h.is_empty():
-		var layer := (h["collider"] as CollisionObject3D).collision_layer
 		var holder: WetBody = null
 		for body: WetBody in near:
-			if body.canopy_mask() & layer != 0:
+			# Two players can share a collision layer. Only credit the actual canopy.
+			if body.umbrella and body.umbrella.is_ancestor_of(h["collider"]):
 				holder = body
 				break
 		if holder:
 			stopped += 1
 			_record(holder)["stopped"] += 1
+			if holder is Player and holder.gun.armed:
+				var water := _water_per_drop
+				if cause == &"shot":
+					var distance := _from[i].distance_to(h["position"])
+					water *= lerpf(1.0, 0.4, smoothstep(2.0, 10.0, distance))
+				holder.gun.collect(water)
 		else:
 			stopped_cover += 1
 		_kill(i, h["position"])

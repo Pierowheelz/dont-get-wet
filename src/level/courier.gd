@@ -302,8 +302,10 @@ func _process(delta: float) -> void:
 		Phase.WAIT:
 			if live and p.position.x >= appear_x - STEP_OUT_GAP:
 				_set_phase(Phase.STEP_OUT)
-				level.hint_once("courier", "Yellow slicker. That's Fairweather. Keep him in sight, and keep your distance."
-						if slicker else "That's him. Keep him in sight, and keep your distance.", 4.5)
+				if slicker:
+					level.hint_once("fairweather", "Yellow raincoat. That's Fairweather.", 4.5)
+				else:
+					level.teach_once("courier", "That's him. Keep him in sight, and keep your distance.", 4.5)
 		Phase.STEP_OUT:
 			_step_out(delta)
 		Phase.WALK:
@@ -391,7 +393,7 @@ func _window(delta: float, p: Player, live: bool) -> void:
 	_stop_t += delta
 	var gap := position.x - p.position.x
 	if live and gap <= WINDOW_HINT_DIST:
-		level.hint_once("courier_window", "Hang back ({stop}). Let him get ahead.", 4.0)
+		level.teach_once("courier_window", "Hang back ({stop}). Let him get ahead.", 4.0)
 	if glancing():
 		_glance_step(delta, p)
 	elif suspicion >= 1 and live and _stop_t >= WINDOW_GLANCE_AT and not _glance_checked:
@@ -409,7 +411,7 @@ func _start_glance(window: bool) -> void:
 	_glance_hold = LOOK_S
 	_glance_window = window
 	_glance_checked = false
-	level.hint_once("courier_glance", "He's checking behind him. Hide your face ({tilt_forward}).", 4.0)
+	level.teach_once("courier_glance", "He's checking behind him. Hide your face ({tilt_forward}).", 4.0)
 
 
 ## Time through a glance: slow, turn, (look), turn back. The look is judged as the turn completes.

@@ -852,10 +852,11 @@ func _build_awning(x: float, w: float, tears: Array, color_name: String, s: Dict
 		var b: float = x + sg[1]
 		if b - a < 0.05:
 			continue
-		var slump := {}         # {right: the slumping edge is the segment's right end, reach}
+		var slump := {}         # {right: the slumping edge is the segment's right end, reach, span}
 		for g in collapses:
 			if is_equal_approx(float(g["edge"]), a) or is_equal_approx(float(g["edge"]), b):
-				slump = {"right": is_equal_approx(float(g["edge"]), b), "reach": absf(float(g["x"]) - float(g["edge"]))}
+				slump = {"right": is_equal_approx(float(g["edge"]), b), "reach": absf(float(g["x"]) - float(g["edge"])),
+					"span": COLLAPSE_SPAN * (0.65 + (_lot_hash(g["edge"], "sag") % 70) * 0.01)}
 		var mi := MeshInstance3D.new()
 		mi.mesh = _awning_mesh(s, sg[0], b - a, w, s["ends"] and sg[0] <= 0.0 and not (slump and not slump["right"]),
 			s["ends"] and sg[1] >= w and not (slump and slump["right"]), slump)
@@ -869,21 +870,53 @@ func _build_awning(x: float, w: float, tears: Array, color_name: String, s: Dict
 			var mid := p0 + d * 0.5
 			_cover_box(Vector3(b - a, 0.06, d.length() + 0.02),
 				Transform3D(Basis.from_euler(Vector3(atan2(-d.y, d.x), 0, 0)), Vector3((a + b) * 0.5, mid.y, mid.x)))
-		var span := minf(COLLAPSE_SPAN, b - a)
+		var span := minf(slump.get("span", 0.0), b - a)
 		_drips_off_decks(a + (span if slump and not slump["right"] else 0.0), b - (span if slump and slump["right"] else 0.0),
 			_awning_drip_y(s), AWNING_DEPTH + 0.05)
-	# Torn flaps hanging into tears, unless the canvas there has slumped into the tear instead.
+	# Only the mesh varies. The same gaps above still determine cover and gutter locations.
 	var fy := _awning_y(s, AWNING_DEPTH)
 	for t in sorted_tears:
-		if collapses.any(func(g): return is_equal_approx(float(g["edge"]), x + float(t[0]))):
-			continue
-		var flap := _box(Vector3((float(t[1]) - float(t[0])) * 0.35, 0.6, 0.02),
-			Vector3(x + float(t[0]) + 0.2, fy - 0.2, AWNING_DEPTH - 0.4), mats[0])
-		flap.rotation = Vector3(0.3, 0, 0.25)
+		_torn_flap(x, w, t, s, mats[0], collapses)
 	_awning_frame(s, x, w, glow_col, collapses)
 	if s["frame"] == "fins":
 		_fin_canopies.append({"x": x, "w": w, "wall_y": _awning_y(s, 0.0), "front_y": fy, "tears": tears,
 			"glow": glow_col, "cols": cols})
+
+
+## A strip still attached along one cut edge. Its ragged end twists out into the gap.
+func _torn_flap(x: float, w: float, tear: Array, s: Dictionary, mat: Material, collapses: Array) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = _lot_hash(x + float(tear[0]), "flap")
+	var side := r.randi_range(0, 1)
+	var edge := float(tear[side])
+	if collapses.any(func(g): return is_equal_approx(float(g["edge"]), x + edge)):
+		return
+	var sign_x := 1.0 if side == 0 else -1.0
+	var reach := sign_x * (float(tear[1]) - float(tear[0])) * r.randf_range(0.18, 0.46)
+	var front := AWNING_DEPTH - r.randf_range(0.0, 0.22)
+	var depth := r.randf_range(0.34, 0.8)
+	var drop := r.randf_range(0.35, 0.7)
+	var twist := r.randf_range(-0.25, 0.25)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev_top: Vector3
+	var prev_tip: Vector3
+	for i in 7:
+		var t := i / 6.0
+		var z := front - depth * t
+		var y := _awning_y(s, z) - float(s["sag"]) * sin(PI * z / AWNING_DEPTH)
+		var top := Vector3(x + edge, y, z)
+		var tip := top + Vector3(reach * (0.35 + 0.65 * t), -drop * r.randf_range(0.6, 1.05), twist * t)
+		if i > 0:
+			_quad(st, prev_top, prev_tip, tip, top, Vector2(edge / w, prev_top.z / AWNING_DEPTH),
+				Vector2((edge + reach) / w, z / AWNING_DEPTH))
+		prev_top = top
+		prev_tip = tip
+	st.generate_normals()
+	var flap := MeshInstance3D.new()
+	flap.mesh = st.commit()
+	flap.material_override = mat
+	root.add_child(flap)
 
 
 ## [canopy material, valance material], matching the mesh's surfaces.
@@ -925,7 +958,7 @@ func _awning_materials(s: Dictionary, cols: Array, w: float, grime: float) -> Ar
 ## Canopy (surface 0, plus closed side cheeks) and valance (surface 1, if the style has one) for one
 ## tear-free segment. Local x 0..w; u0 is the segment's offset within the full awning so stripes and
 ## corrugations line up across tears. UV.y: 0..1 wall to front on the canopy, 1..2 down the valance.
-## `slump` ({right, reach}, or empty) lets the canvas at one end fall away from its frame: its front
+## `slump` ({right, reach, span}, or empty) lets the canvas at one end fall away from its frame: its front
 ## corner drops, swings back toward the wall and hangs out `reach` past the end, where the stream is.
 func _awning_mesh(s: Dictionary, u0: float, w: float, full_w: float, end_l: bool, end_r: bool,
 		slump := {}) -> ArrayMesh:
@@ -1010,7 +1043,7 @@ func _awning_mesh(s: Dictionary, u0: float, w: float, full_w: float, end_l: bool
 
 func _slump_k(slump: Dictionary, xl: float, w: float, v: float) -> float:
 	var d: float = (w - xl) if slump["right"] else xl
-	var t := clampf(1.0 - d / minf(COLLAPSE_SPAN, w), 0.0, 1.0)
+	var t := clampf(1.0 - d / minf(slump["span"], w), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t) * v
 
 
@@ -1035,9 +1068,10 @@ func _awning_frame(s: Dictionary, x: float, w: float, glow_col: Color, collapses
 			for fx in [x + 0.1, x + w - 0.1]:
 				if collapses.any(func(g): return absf(float(g["edge"]) - fx) < 0.2):
 					# The arm that let go: snapped part-way out, the outer piece hanging off it.
-					var mid := Vector2(AWNING_DEPTH * 0.45, lerpf(wy, fy, 0.45) - 0.05)
+					var split := 0.3 + (_lot_hash(fx, "snap") % 35) * 0.01
+					var mid := Vector2(AWNING_DEPTH * split, lerpf(wy, fy, split) - 0.05)
 					_strut(fx, Vector2(0.0, wy - 0.05), mid, 0.04, frame)
-					_strut(fx, mid, mid + Vector2(0.3, -0.62), 0.035, frame)
+					_strut(fx, mid, mid + Vector2(split - 0.2, split - 1.05), 0.035, frame)
 					continue
 				_strut(fx, Vector2(0.0, wy - 0.05), Vector2(AWNING_DEPTH, fy - 0.05), 0.04, frame)
 		"brackets":

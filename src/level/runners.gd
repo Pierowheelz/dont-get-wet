@@ -12,7 +12,7 @@ extends Node3D
 ##   AWAY   he runs on out of the right of the frame and is gone.
 ## He is an NpcBody: the walker's shots can soak him (two clean hits; his umbrella is furled, so
 ## nothing is in the way), and then he gives up as the walker does and the run is over. A jet already
-## in the air flies on. The first runner each attempt shows a hint as he comes, unless his entry has
+## in the air flies on. The first runner each run shows a hint as he comes, unless his entry has
 ## its own `hint`. A checkpoint resume skips every runner whose x is behind it.
 
 enum Phase { OFF, WARN, RUN, AWAY }
@@ -171,19 +171,14 @@ func _begin(i: int) -> void:
 	man.rotation = Vector3.ZERO
 	visible = true
 	if _queue[i]["hint"] != null:
-		_hint(String(_queue[i]["hint"]), 3.5)
-	elif level.has_method("hint_once"):
-		level.hint_once("runner", "Running feet. Tilt toward him as he goes by ({tilt}).", 3.5)
+		level.teach_once("runner_%d" % i, String(_queue[i]["hint"]), 3.5)
+	elif level.has_method("teach_once"):
+		level.teach_once("runner", "Running feet. Tilt toward him as he goes by ({tilt}).", 3.5)
 
 
 func _set_phase(ph: Phase) -> void:
 	phase = ph
 	_t = 0.0
-
-
-func _hint(text: String, dur: float) -> void:
-	if level.hud and level.hud.has_method("hint"):
-		level.hud.hint(text, dur)
 
 
 func _muzzle() -> Transform3D:

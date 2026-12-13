@@ -5,9 +5,13 @@ CC0 preferred; CC-BY allowed with attribution. Nothing NC/ND or with an unclear 
 
 ## Audio — `assets/audio/`
 
-All 31 audio files (rain/ambience loops, SFX, UI, stings, music) are original and
+The rain and ambience loops, sound effects, UI sounds, stings and music are original and
 procedurally synthesised by `tools/audio/generate.py` (numpy/scipy + ffmpeg/libvorbis).
-No third-party recordings or samples are used, so there is nothing to attribute.
+The optional story card voice in `narration/` is AI-generated from the game's script by
+`tools/audio/narration.py` using [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M)
+by hexgrad (Apache 2.0 model weights), with a blend of the `bm_lewis`, `am_onyx` and `bm_fable` presets
+from [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0).
+The vintage telephone effect is baked into the clips. The game includes only the rendered audio.
 
 ## Player character — `assets/characters/walker/`
 

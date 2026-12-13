@@ -430,8 +430,8 @@ func _begin() -> void:
 		return
 	level.set("camera_pull", PULL)
 	_hiss.play()
-	if level.has_method("hint_once"):
-		level.hint_once("drive_by", "Headlights. Behind.", 3.0)
+	if level.has_method("teach_once"):
+		level.teach_once("drive_by", "Headlights behind you. Tilt back to block the splash ({tilt}).", 4.0)
 
 
 func _set_phase(ph: Phase) -> void:

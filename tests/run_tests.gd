@@ -110,6 +110,24 @@ func _test_street_text() -> void:
 	check(HUD.fail_line("_text_test", &"shot") == "Bang." and HUD.fail_line("_text_test") == "Damp."
 		and HUD.fail_line("_text_test", &"lost") == "", "fail lines keyed by cause: each cause draws its own, none for a cause without lines")
 	Game.nodes.erase("_text_test")
+	check(is_equal_approx(AudioServer.get_bus_volume_linear(0), 0.8), "master volume is 80%")
+	var missing := []
+	for id in Game.nodes:
+		for card in ["load", "outro"]:
+			if Game.nodes[id].has(card) and not ResourceLoader.exists("res://assets/audio/narration/%s_%s.ogg" % [id, card]):
+				missing.append([id, card])
+	check(missing.is_empty(), "all story cards have a voice clip, missing %s" % [missing])
+	Game.settings["narration"] = true
+	Game._show_loading("atomic_avenue")
+	check(Game._narrator.playing and Game._narrator.stream.resource_path.ends_with("atomic_avenue_load.ogg"),
+		"optional narration plays the matching loading line")
+	Game.hide_loading()
+	Game.narrate("atomic_avenue", "outro")
+	check(Game._narrator.stream.resource_path.ends_with("atomic_avenue_outro.ogg"), "the outro uses its own clip")
+	Game.settings["narration"] = false
+	Game._show_loading("atomic_avenue")
+	check(not Game._narrator.playing, "narration off keeps the card silent")
+	Game.hide_loading()
 
 
 ## Main Street with extra level fields, loaded as its own street; the walker stays where the test puts him.
@@ -582,9 +600,9 @@ func _test_pause_holds_hints() -> void:
 	check(not hud._hint_box.is_visible_in_tree(), "a hint on screen hides behind the pause panel")
 	await _seconds(2.5)
 	hud._toggle_pause()
-	check(hud._hint_template == "Held." and hud._hint_box.is_visible_in_tree() and hud._hint_t > 1.8,
+	check(hud._hint_template == "Held." and hud._hint_box.is_visible_in_tree() and hud._hint_t > 2.8,
 		"... and is back with its time left on resume (%.2f s)" % hud._hint_t)
-	await _seconds(2.5)
+	await _seconds(3.5)
 	check(hud._hint_box.modulate.a == 0.0, "... then fades out, nothing stuck on screen (alpha %.2f)" % hud._hint_box.modulate.a)
 	await _drop_street(lv)
 
@@ -607,6 +625,19 @@ func _test_no_pause_while_building() -> void:
 	await _drop_street(lv)
 
 
+func _use_pad_zero() -> void:
+	var press := InputEventJoypadButton.new()
+	press.device = 0
+	press.button_index = JOY_BUTTON_X
+	press.pressed = true
+	Input.parse_input_event(press)
+	await _idle_frames(2)
+	press = press.duplicate()
+	press.pressed = false
+	Input.parse_input_event(press)
+	await _idle_frames(2)
+
+
 ## Losing the window, or unplugging the pad in use, pauses play; not once he has given up.
 func _test_pause_when_away() -> void:
 	var lv := await _street_with({})
@@ -618,19 +649,13 @@ func _test_pause_when_away() -> void:
 	check(get_tree().paused and hud._pause != null, "the window losing focus opens the pause panel")
 	hud._toggle_pause()
 	var dev_was: StringName = Inputs.last_device
-	var press := InputEventJoypadButton.new()
-	press.device = 0
-	press.button_index = JOY_BUTTON_X
-	press.pressed = true
-	Input.parse_input_event(press)
-	await _idle_frames(2)
-	press = press.duplicate()
-	press.pressed = false
-	Input.parse_input_event(press)
-	await _idle_frames(2)
+	await _use_pad_zero()
 	Input.joy_connection_changed.emit(1, false)
 	await _idle_frames(2)
 	check(not get_tree().paused, "unplugging a pad nobody is using doesn't pause")
+	# The synthetic disconnect leaves no physical pads in a headless run. Use pad 0 again
+	# so the next case actually tests losing the active device.
+	await _use_pad_zero()
 	Input.joy_connection_changed.emit(0, false)
 	await _idle_frames(2)
 	check(get_tree().paused and hud._pause != null, "unplugging the pad in use opens the pause panel")
@@ -1058,7 +1083,7 @@ func _test_checkpoints() -> void:
 
 	var x2: float = cps[1]   # a puddle lies before it, so a resume must not "step" from the start into it
 	Game.checkpoint = {"id": "main_street", "index": 1, "x": x2, "wet": 12.5, "stamina": 61.0, "exhausted": false,
-		"elapsed": 33.0, "stats": p.stats.duplicate(), "seen": {"gutter": true}, "car_hints": 1}
+		"elapsed": 33.0, "stats": p.stats.duplicate(), "seen": {"gutter": true, "car": true}}
 	Game.resuming = true
 	level.queue_free()
 	await _frames(2)
@@ -1067,7 +1092,7 @@ func _test_checkpoints() -> void:
 	p = level.player
 	check(is_equal_approx(p.position.x, x2) and level.resumed, "a resumed level puts the walker on the checkpoint (x=%.2f)" % p.position.x)
 	check(is_equal_approx(p.wet, 12.5) and is_equal_approx(p.stamina, 61.0), "... with the wetness and stamina he had")
-	check(is_equal_approx(level.elapsed, 33.0) and level._seen.has("gutter") and level._car_hints == 1 and p.stats["puddles"] == 3,
+	check(is_equal_approx(level.elapsed, 33.0) and level._seen.has("gutter") and level._seen.has("car") and p.stats["puddles"] == 3,
 		"... and the clock, hint memory and stats")
 	check(absf(level._cam_x - (p.position.x + Tun.f("camera_lead"))) < 0.5, "... with the camera already there (no pan)")
 	check(level._next_cp == 2, "... and the next checkpoint is the third one")
@@ -1078,7 +1103,7 @@ func _test_checkpoints() -> void:
 	# Checkpoint restarts: wetness capped at 80%, extra relief past the second resume of a segment.
 	var wmax := Tun.f("wet_max")
 	var soaked := {"id": "main_street", "index": 1, "x": x2, "wet": wmax * 0.96, "stamina": 61.0, "exhausted": false,
-		"elapsed": 33.0, "stats": p.stats.duplicate(), "seen": {}, "car_hints": 0}
+		"elapsed": 33.0, "stats": p.stats.duplicate(), "seen": {}}
 	for c in [[1, 0.8], [2, 0.8], [3, 0.75], [4, 0.7]]:
 		Game.checkpoint = soaked.duplicate(true)
 		Game.checkpoint["restarts"] = c[0]
@@ -1204,7 +1229,8 @@ func _tests() -> Array[Callable]:
 		_test_courier_slicker, _test_helicopters, _test_squalls, _test_skyway_terminal, _test_quiet_drive_by, _test_runners, _test_long_lane,
 		_test_dynamic_resolution, _test_menu_width,
 		_test_credits_scroll, _test_slider_saves, _test_shop_fits, _test_small_screen_text, _test_tree_cover,
-		_test_country_build, _test_suburban_build, _run_tests, _test_storefronts, _test_deathmatch
+		_test_country_build, _test_suburban_build, _run_tests, _test_storefronts, _test_deathmatch,
+		_test_lessons
 	]
 
 
@@ -1302,8 +1328,11 @@ func _test_exposure() -> void:
 	# Car splash: real droplets. Near the crossing they soak him, a canopy tilted forward stops most of
 	# them, and standing back out of the wave's reach he stays dry.
 	var got: Array = []
+	var collected := []
+	p.gun.armed = true
 	seed(42)   # droplet bursts are random: fix them so the check is stable
 	for cfg in [[0.0, 0.0, 3.0], [1.0, 1.0, 3.0], [0.0, 0.0, 10.0]]:
+		p.gun.shots = 0.0
 		await _place(open_x, cfg[0], cfg[1] * Tun.f("umbrella_max_tilt"))
 		var car := CarHazard.new()
 		car.level = level
@@ -1313,7 +1342,12 @@ func _test_exposure() -> void:
 		car._do_splash(p)
 		await get_tree().create_timer(2.0).timeout
 		got.append(p.stats["wet_splash"] - was)
+		collected.append(p.gun.shots)
 		car.queue_free()
+	check(collected[0] == 0.0 and collected[1] > 0.0 and collected[1] < 0.5 and collected[2] == 0.0,
+		"only caught car droplets add water: %s" % [collected])
+	p.gun.armed = false
+	p.gun.shots = p.gun.capacity()
 	check(got[0] >= 0.6 * Tun.f("wet_car_splash") and got[0] <= Tun.f("wet_car_splash") and got[1] < got[0] * 0.3 and got[2] == 0.0,
 		"car splash from its droplets: 3 m from the crossing %.1f, tilted forward %.1f, 10 m back %.1f" % got)
 	print("umbrella center ", p.umbrella.canopy_center(), " player ", p.global_position, " radius ", p.umbrella.current_radius())
@@ -1400,6 +1434,16 @@ func _test_viaduct() -> void:
 	check(shut > 0.95, "under the sheet with the umbrella shut: exposure %.2f ~ 1" % shut)
 	var upright := await _wash(bare, 1.0, 0.0, t)
 	check(upright < 0.1, "umbrella open and upright: exposure %.2f ~ 0" % upright)
+	p.gun.shots = 0.0
+	p._wash_exposure(0.5)
+	check(p.gun.shots == 0.0, "train wash leaves unarmed umbrellas alone")
+	p.gun.armed = true
+	p._wash_exposure(0.5)
+	check(is_equal_approx(p.gun.shots, 0.125), "half a second of train wash adds an eighth of a shot")
+	await _wash(awning, 1.0, 0.0, _next_sheet(awning) + 0.3)
+	p._wash_exposure(0.5)
+	check(is_equal_approx(p.gun.shots, 0.125), "the awning catches the sheet before it can refill the canopy")
+	p.gun.armed = false
 	var tilted := await _wash(bare, 1.0, Tun.f("umbrella_max_tilt"), t)
 	check(tilted > 0.3, "umbrella tilted fully forward: exposure %.2f, the sheet reaches him" % tilted)
 	if awning > 0.0:
@@ -1499,7 +1543,11 @@ func _test_viaduct_road() -> void:
 	var up := await _shot(open_x, 0.0)
 	check(up["landed"] > 0 and up["wet"] > Tun.f("wet_jet_hit") * 0.6 and up["wet"] <= Tun.f("wet_jet_hit") + 0.01,
 		"over an upright canopy the shot reaches him: %d pellets, wet %.1f (a full hit is %.0f)" % [up["landed"], up["wet"], Tun.f("wet_jet_hit")])
+	p.gun.armed = true
+	p.gun.shots = 0.0
 	var back := await _shot(open_x, -0.85)
+	check(p.gun.shots > 0.05 and p.gun.shots < 0.25, "a blocked pursuer shot returns %.3f shots" % p.gun.shots)
+	p.gun.armed = false
 	check(back["wet"] < up["wet"] * 0.35 and back["stopped"] > back["landed"] * 2 and back["kick"] > 0.5,
 		"a canopy tilted well back toward him stops most of it (%d pellets stopped, %d through: wet %.1f) and is shoved (%.2f)" % [back["stopped"], back["landed"], back["wet"], back["kick"]])
 	var sturdy_was: int = Game.run.upgrades[&"sturdy"]
@@ -1896,7 +1944,9 @@ func _test_the_bypass() -> void:
 		"upright, both reach him: splash %.1f, shot %.1f" % [up["splash"], up["shot"]])
 	check(up["brace"].has(-1.0) and up["brace"].has(1.0) and up["brace"].find(-1.0) < up["brace"].find(1.0),
 		"the bots are told back, then forward: %s" % [up["brace"]])
+	p.gun.shots = 0.0
 	var back := await _drive_by_pass(open_x, -0.7)
+	check(p.gun.shots > 0.0 and p.gun.shots < 0.5, "a whole drive-by splash returns %.3f shots" % p.gun.shots)
 	check(back["splash"] < up["splash"] * 0.2 and back["shot"] > Tun.f("wet_jet_hit") * 0.8,
 		"tilted back, the canopy stops the splash (%.1f) but not the shot from ahead (%.1f)" % [back["splash"], back["shot"]])
 	var fwd := await _drive_by_pass(open_x, 1.0)
@@ -2725,6 +2775,11 @@ func _test_helicopters() -> void:
 		check(aw > 0.95, "... and under an awning (%.2f)" % aw)
 	var up := await _rotor(arcade, 1.0, 0.0, t_over)
 	check(up < 0.1, "the canopy open and upright keeps the wash off: %.2f" % up)
+	p.gun.armed = true
+	p.gun.shots = 0.0
+	p._rotor_exposure(1.0)
+	check(is_equal_approx(p.gun.shots, 0.15), "rotor wash refills the open umbrella even under the arcade")
+	p.gun.armed = false
 	var tilted := await _rotor(arcade, 1.0, Tun.f("umbrella_max_tilt"), t_over)
 	check(tilted > 0.3, "tilted fully over, it lets the wash in: %.2f" % tilted)
 	var beside := await _rotor(arcade + Helicopter.WASH_REACH + 1.0, 0.0, 0.0, t_over)
@@ -3708,6 +3763,25 @@ func _test_deathmatch() -> void:
 	_key(KEY_O, false)
 	_key(KEY_J, false)
 	check(p.stats.wet_hit > 0.0, "player two can return fire to the left")
+	# Hold the shield toward P1 with both walkers under cover, so rain cannot refill it.
+	p.wet = 0.0
+	q.wet = 0.0
+	_key(KEY_E, true)
+	_key(KEY_I, true)
+	_key(KEY_J, true)
+	await _frames(120)
+	q.gun.shots = 0.0
+	var before_shot := p.gun.shots
+	var volley := p.gun.fire()
+	await _frames(30)
+	check(volley.stopped_by(q) > 0 and q.gun.shots > 0.1 and q.gun.shots <= 0.251
+		and is_equal_approx(p.gun.shots, before_shot - 1.0),
+		"blocking the other player's shot refills only the defender (%.3f shots)" % q.gun.shots)
+	q.gun.shots = q.gun.capacity() - 0.01
+	q.gun.collect(0.25)
+	check(q.gun.shots == q.gun.capacity(), "a splash cannot overfill the umbrella")
+	for k in [KEY_E, KEY_I, KEY_J]:
+		_key(k, false)
 	q.soak(q.wet_max(), &"shot")
 	await _idle_frames(3)
 	check(lv.finished and get_tree().paused and labels_of(lv.hud).has("PLAYER 1 WINS")
@@ -3739,3 +3813,30 @@ func _test_deathmatch() -> void:
 	Game.autopilot = true
 	Game.current_level = Game.start_node
 	Game.run = was
+
+
+func _test_lessons() -> void:
+	var was := Game.run
+	Game.run = Run.new("right", Game.start_node)
+	var lv := await _street_with({})
+	lv.level_id = "neon_junction"
+	lv._on_car_approaching()
+	check(lv.hud._hint_template == "", "a later crossing doesn't repeat the headlights lesson, even on a fresh save")
+	lv.level_id = "arcade_lane"
+	lv._seen.clear()
+	lv._on_car_approaching()
+	check(lv.hud._hint_template.begins_with("Headlights"), "Arcade Lane teaches the first crossing on the right")
+	lv.hud._hint_template = ""
+	lv._on_car_approaching()
+	check(lv.hud._hint_template == "", "no second warning on the same street")
+	Game.run = Run.from_dict(Game.run.to_dict(), Game.nodes, Game.start_node)
+	lv._seen.clear()
+	lv._on_car_approaching()
+	check(lv.hud._hint_template == "", "restarting after a save keeps the lesson spent")
+	Game.run = Run.new("left", Game.start_node)
+	lv.level_id = "mill_road"
+	lv._seen.clear()
+	lv._on_car_approaching()
+	check(lv.hud._hint_template.begins_with("Headlights"), "Mill Road teaches it independently on the left")
+	Game.run = was
+	await _drop_street(lv)

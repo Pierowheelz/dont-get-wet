@@ -261,11 +261,15 @@ standing still in a doorway with the umbrella furled. Scenery only: put them und
 features. `facing` is `"street"` (the default: he faces up the street, the way the walker goes) or
 `"away"` (`s.figure(x, facing="away")`: he faces the building, back to the camera).
 
-**`hints`** (`x`, `text`, `dur`; `s.hint(x, text, dur=4.0)`) are HUD lines shown once per attempt as
-the walker passes `x`, for `dur` seconds. The text takes the same `{stop}`, `{hurry}`, `{tilt}`,
-`{tilt_forward}` and `{umbrella}` tokens as the built-in hints. A checkpoint resume skips every hint
-at or before the checkpoint. A first-encounter hint (gutter, sun, wind, stop) that fires in the
-same moment replaces it, so keep `x` clear of the first gutter and sun break.
+**`hints`** (`s.hint(x, text, dur=4.0, lesson=None)`) show when the walker passes `x`.
+The HUD gives each line 1.5 times its base duration in unpaused play. The text takes the same
+`{stop}`, `{hurry}`, `{tilt}`, `{tilt_forward}` and `{umbrella}` tokens as the built-in hints.
+A checkpoint resume skips every hint at or before the checkpoint.
+
+Story lines play once per attempt. Give a feature prompt a stable `lesson` key so it plays
+once per direction, even across retries and save loads. Use `Level.teach_once` for an event-driven
+lesson and list the introductory street on each applicable route in `Level.INTRO_STREETS` for
+recurring mechanics. Keep prompts apart because the next line replaces the one on screen.
 
 **`follower`** (`{"appear": [{"x", "hold"}]}`; `s.follower(x, hold)` once per appearance) is
 a scripted NPC in a long raincoat and fedora, on the walker's own model and gait. When the walker passes an `appear` x, he walks in from the left edge of the frame on
@@ -298,12 +302,12 @@ At each stop `x` he faces the shop window for `dur` seconds. The rules, all in `
 - **Fails.** `made` when the walker comes within 1.2 m of him or passes him; `lost` when he has been
   off the right edge of the frame (taken as at least 16:9) for 2 s. Neither applies in the last 6 m
   before his door.
-- **Hints** are event-driven, once per attempt: when he steps out, at his first glance, and the first
+- **Hints** teach tailing once on Atomic Avenue: when he steps out, at his first glance, and the first
   time the walker is within 5 m of him at a window stop.
 - **The bots** hold stop to stay his glance distance + 1.2 m back where the frame allows (keeping
   2.5 m of frame ahead of him), hurry if he is about to leave the frame, never wait under a gutter, and open the umbrella tilted fully forward while he glances. The human bot reacts late as
   usual. `level_preview.py` ignores him (`tools/preview.sh` is the judge); the street's `par_speed`
-  has to allow for his pace and stops (Atomic Avenue uses 1.25).
+  has to allow for his pace and stops (Atomic Avenue uses 1.08 for a 2:24 par over 155.6 m).
 - **Checkpoints.** A resume (or `--start-x`) past his doorway puts him 6.5 m ahead and already walking,
   with the stops behind spent and his suspicion as it was at the checkpoint.
 - **`look`** (optional): leave it out for the brown suit, fedora and yellow umbrella (Atomic Avenue).
@@ -328,6 +332,11 @@ replaces the generic pool for that street). `fail` can instead be a dictionary k
 lines shows only its title; `wet` falls back to the generic pool. Code ends an attempt with a cause
 through `Player.fail(cause)`, or `Player.soak(amount, cause)` for a burst of wetness that is blamed
 if it soaks him within 1.5 s.
+
+**Card narration.** After editing `load` or `outro`, run
+`python tools/audio/narration.py MODEL_DIR STREET_ID` and reimport in Godot. The script lists
+the offline model files. Check the clips in `assets/audio/narration/` with Card narration on.
+Leave either field out for a silent card.
 
 **`track`** (`x0`, `x1`, `style`, `gap`; `s.track(gap=(10, 25))`) is an elevated monorail beam along the
 street, just in front of the walker's line. `s.track()` runs it from 40 m before the street to 40 m past
@@ -479,7 +488,7 @@ down the street like the `figures` around them. The rules, all in `src/level/hen
   while the walker is in range and in the frame.
 - **Soaked.** Each is an `NpcBody`: two clean hits of the walker's shot soak him and he plays the defeat
   walk. A man is *dealt with* when he is soaked or the walker comes within 1 m of him (`dealt_with`).
-- **Hint.** The first man to open up shows "He's looking for you..." once per attempt.
+- **Hint.** The first man to open up on Rocket Row shows "He's looking for you..." once per run.
 - **Checkpoints.** A resume leaves out every man more than 7.5 m behind it. Put each checkpoint at
   least 12 m short of the next man, so a resume starts out of range (`s.checkpoints` by hand if the
   solver lands too close), and put refill gutters outside every man's range: the bots never refill
@@ -510,7 +519,8 @@ near lane of the road (z 5.4) from behind the walker, one at a time. When the wa
 - **Warning:** the engine and tyre hiss (`car_pass`) from the left while the car is still out of
   shot, 34 m back; its headlights, dipped toward the kerb, sweep the pavement ahead of him. The
   camera eases out (`Level.camera_pull`, 6 m, plus 0.12 m of height per metre) so the lane is in
-  frame. The first one each attempt shows "Headlights. Behind.".
+  frame. The first one on Atomic Avenue and The Bypass teaches the backward tilt once per run.
+  Atomic Avenue uses a single splash-only pass in the Fission Street crossing.
 - **Splash:** from when its kerb-side front wheel is 7 m behind him until it draws level, the wheel
   throws six bursts of road water (`DropletBurst`, cause `splash`) up and over at the pavement,
   carried forward by the car: they come down on him from behind. Unblocked that is about 11
@@ -572,7 +582,7 @@ one waits until the last has gone). When the walker passes `x`:
 
 He is an `NpcBody` with his umbrella furled, so nothing protects him from the walker's shots: two
 clean hits soak him, he gives up as the walker does, and that run is over (a jet already in the air
-flies on). The first runner each attempt shows "Running feet. Tilt toward him as he goes by ({tilt})."
+flies on). The first runner each run shows "Running feet. Tilt toward him as he goes by ({tilt})."
 unless his entry has a `hint`, which shows instead as he comes. A checkpoint resume skips every runner
 whose `x` is behind it. The bots open up and stop resting from his first footstep (`threat()`, never
 from `x`) and tilt toward him (`side()`) from his glint (`brace()`): the perfect bot gets the canopy
@@ -606,7 +616,7 @@ walker passes `x`:
   triggered; its searchlight sweeps the pavement about 9 m ahead of it; while it is within 28 m of him
   the camera eases out 4 m (`Level.camera_pull`, as for a drive-by) so it is seen whole, and it
   shakes as it goes over; under it the rain is driven in sideways and spray blows out along the
-  pavement. The first one each attempt shows "Rotor wash! It blows the rain in under cover. Umbrella
+  pavement. The first one each run shows "Rotor wash! It blows the rain in under cover. Umbrella
   up ({umbrella})." 3.5 s before its wash reaches him. Its rotor hub flies 1.7 m under the top of that
   eased-out frame, between 11 and 14 m up: a camera that shows less than 12.7 m of height where it
   flies cuts its rotor off.
@@ -653,7 +663,7 @@ gusts that come down a country lane. When the walker passes `x`:
 - **Telegraph.** The roar (`gust_loop`) rises from upwind from the moment it is triggered and comes
   past him with the gust; leaves and spray stream along the hedge tops toward him ahead of its front;
   the trees and hedges thrash as it reaches them (and stir just ahead of it); under the trees their
-  water comes down in big drops. The first one each attempt shows "A gust. Umbrella up under the
+  water comes down in big drops. The first one each run shows "A gust. Umbrella up under the
   trees ({umbrella})." as it is triggered.
 - **Foliage.** Every node in group `&"foliage"` thrashes by the gust at its own x. One with a
   `set_gust(v: float)` method is driven through it (v 0..1); otherwise every ShaderMaterial on it or
@@ -706,6 +716,10 @@ testing.
   furled, not under cover), and at `gun_refill_stream` (one a second, with
   a rising splash per shot) while the walker is stopped with the umbrella fully open under a gutter
   stream that lands on at least half the canopy. A gutter is a refill point: put one before a fight.
+- **Catching water.** The canopy refills in proportion to the droplets it stops. A complete
+  incoming shot gives 0.25 shots up close, falling to 0.10 at 10 m. A car splash gives up to
+  0.5 shots across all its bursts. Train sheets add 0.25 shots per second and rotor wash adds
+  0.15 at full strength. A roof stops the train sheet, while rotor wash reaches under cover.
 - **Shop:** Long Barrel (`barrel`) and Pressure (`pressure`), 3 tiers each at `upgrade_costs`, are
   offered once the run has walked a fifth street.
 - **Bots:** under `--autopilot` the walker fires whenever a soakable man is in range and in shot on

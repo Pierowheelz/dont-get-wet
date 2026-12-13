@@ -340,10 +340,10 @@ func _physics_process(delta: float) -> void:
 	gutter_hit = _gutter_exposure()
 	gain += gutter_hit * Tun.f("wet_gutter_rate")
 	stats["wet_gutter"] += gutter_hit * Tun.f("wet_gutter_rate") * delta
-	var wash_hit := _wash_exposure()
+	var wash_hit := _wash_exposure(delta)
 	gain += wash_hit * Tun.f("wet_wash_rate")
 	stats["wet_wash"] += wash_hit * Tun.f("wet_wash_rate") * delta
-	var rotor_hit := _rotor_exposure()
+	var rotor_hit := _rotor_exposure(delta)
 	gain += rotor_hit * Tun.f("wet_rotor_rate")
 	stats["wet_rotor"] += rotor_hit * Tun.f("wet_rotor_rate") * delta
 	var shower_hit := _shower_exposure()
@@ -572,12 +572,13 @@ func _gutter_exposure() -> float:
 
 ## A train's sheet falls straight down off the train, or off the deck it is crossing: each body
 ## sample under it is soaked unless lot cover (an awning or slab) or the canopy is directly above it.
-func _wash_exposure() -> float:
+func _wash_exposure(delta := 0.0) -> float:
 	if level.track == null:
 		return 0.0
 	var t: float = level.elapsed
 	var total := 0.0
 	var hit := 0.0
+	var caught := 0.0
 	for s in SAMPLES:
 		var p := sample_world(s[0])
 		total += s[1]
@@ -586,25 +587,36 @@ func _wash_exposure() -> float:
 		var top := Vector3(p.x, level.track.sheet_top(p.x) - 0.05, p.z)
 		if _cast(p, top, COVER_MASK):
 			continue
-		hit += s[1] * (umbrella_leak() if _cast(p, top, UMBRELLA_MASK) else 1.0)
+		if _cast(p, top, UMBRELLA_MASK):
+			caught += s[1]
+			hit += s[1] * umbrella_leak()
+		else:
+			hit += s[1]
+	gun.collect(Tun.f("gun_refill_wash") * delta * caught / total)
 	return hit / total
 
 
 ## A helicopter's rotor wash drives the rain in under every kind of cover: each body sample inside
 ## it is soaked, by the wash's strength there, unless the open canopy is straight above it.
-func _rotor_exposure() -> float:
+func _rotor_exposure(delta := 0.0) -> float:
 	if level.helicopters == null:
 		return 0.0
 	var t: float = level.elapsed
 	var total := 0.0
 	var hit := 0.0
+	var caught := 0.0
 	for s in SAMPLES:
 		var p := sample_world(s[0])
 		total += s[1]
 		var k: float = level.rotor_at(p.x, t)
 		if k <= 0.0:
 			continue
-		hit += s[1] * k * (umbrella_leak() if _cast(p, Vector3(p.x, RAIN_SKY_Y, p.z), UMBRELLA_MASK) else 1.0)
+		if _cast(p, Vector3(p.x, RAIN_SKY_Y, p.z), UMBRELLA_MASK):
+			caught += s[1] * k
+			hit += s[1] * k * umbrella_leak()
+		else:
+			hit += s[1] * k
+	gun.collect(Tun.f("gun_refill_rotor") * delta * caught / total)
 	return hit / total
 
 

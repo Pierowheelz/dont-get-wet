@@ -183,7 +183,7 @@
   {"x": 340.2}
  ],
  "hints": [
-  {"x": 73.15, "text": "Low on water? Stop under the downpipe with the umbrella open ({stop}).", "dur": 5.0}
+  {"x": 73.15, "text": "Low on water? Stop under the downpipe with the umbrella open ({stop}).", "dur": 5.0, "lesson": "refill"}
  ],
  "henchmen": [
   {"x": 60.9},

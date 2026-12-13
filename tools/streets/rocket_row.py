@@ -159,7 +159,7 @@ s.feature("puddle", s.mid("lot10a"), w=1.2)
 s.feature("puddle", s.mid("lot15"), w=1.2)
 s.feature("puddle", s.mid("lot16"), w=1.2)
 
-s.hint(s.mid("pipe1") - 0.6, "Low on water? Stop under the downpipe with the umbrella open ({stop}).", 5.0)
+s.hint(s.mid("pipe1") - 0.6, "Low on water? Stop under the downpipe with the umbrella open ({stop}).", 5.0, lesson="refill")
 
 s.prop("bench", s.mid("cocktails") + 1.5)
 s.prop("newspaper_box_b", s.start("tours") + 0.8)

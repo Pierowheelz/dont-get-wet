@@ -102,7 +102,7 @@ s.feature("puddle", s.mid("house13"), w=1.4)
 s.feature("puddle", s.mid("house17"), w=1.4, deep=True)
 s.feature("puddle", s.mid("house19"), w=1.2)
 
-s.hint(s.start("tree1") + 2.0, "The trees keep most of it off. Not all of it.", 4.0)
+s.hint(s.start("tree1") + 2.0, "The trees keep most of it off. Not all of it.", 4.0, lesson="trees")
 
 # Gusts: under the trees past the flats, under the gums, and the strongest under the last trees.
 s.squall(s.start("tree6") + 2.0, dur=3.0)
@@ -117,7 +117,7 @@ s.runner(s.start("house9") + 2.0, hit=8)   # his shot comes in the sun
 s.drive_by(s.start("vacant2") - 6.0, quiet=True, shot=False, driver="slicker")
 s.drive_by(s.mid("house13") - 6.0, quiet=True, shot=False, driver="slicker")
 s.drive_by(s.start("house19") - 6.0, quiet=True, shot=False, driver="slicker")
-s.hint(s.end("vacant2") + 4.0, "Yellow slicker. Behind the wheel.", 4.0)
+s.hint(s.end("vacant2") + 4.0, "Yellow raincoat. Behind the wheel.", 4.0)
 
 for t in ["house1", "vacant1", "house4", "house7", "house8", "house10", "house12", "vacant3", "house16", "flats2"]:
     s.prop("lamp_post", s.start(t) + 0.6, **({"lamp": "out"} if t in ("house8", "vacant3") else

@@ -26,6 +26,9 @@ Bebas Neue — Ryoichi Tsunekawa / Dharma Type
 Barlow — Jeremy Tribby
 Alfa Slab One — José María Solé
 
+CARD NARRATION
+AI voice generated with Kokoro-82M by hexgrad
+
 EVERYTHING ELSE
 Buildings, props, cars, umbrella, painted signs and interiors,
 sound effects, rain and music: original to this project.

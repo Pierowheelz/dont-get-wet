@@ -40,6 +40,12 @@ func capacity() -> int:
 	return int(Tun.f("gun_shots"))
 
 
+## Fractional shots caught on the canopy. Burst and wash collisions already account for missed water.
+func collect(water: float) -> void:
+	if armed and player.open > 0.0 and water > 0.0:
+		shots = minf(shots + water, capacity())
+
+
 ## One physics step: refill, and fire if asked and the shaft is up.
 func step(delta: float, want_fire: bool) -> void:
 	if not armed:
@@ -49,7 +55,7 @@ func step(delta: float, want_fire: bool) -> void:
 	_hold -= delta
 	var rate := refill_rate()
 	var before := floori(shots)
-	shots = minf(shots + rate * delta, capacity())
+	collect(rate * delta)
 	if floori(shots) > before and rate == Tun.f("gun_refill_stream"):
 		_sound("puddle_splash", -6.0, 0.7 + 0.15 * floori(shots))
 	if want_fire and _cool <= 0.0 and shots >= 1.0:

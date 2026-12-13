@@ -50,6 +50,9 @@ On first launch the game times your graphics card on the title screen, and turns
 if it would struggle. You can switch it back in **Settings**. If a street still runs below 60 fps, the
 game draws it at a lower resolution until it catches up.
 
+Switch on **Card narration** in Settings to hear the story cards through an old telephone.
+The voice-over plays offline and follows the Sound effects slider.
+
 ## How to play
 
 - **Rain soaks you wherever the sky is open.** Fill the wetness meter and it's game over.
@@ -60,9 +63,11 @@ game draws it at a lower resolution until it catches up.
 - **Close it under cover** (awnings, balconies) — stamina only comes back while it's closed.
 - **Watch for gutters, wind and cars.** Keep the umbrella upright under overflowing gutters, tilt it
   into slanting rain, and tilt it forward when headlights come — cars splash! Puddles only splash
-  your shoes, so walk straight through.
+  your shoes, so walk straight through. If a car overtakes you, tilt back to catch its splash.
 - **Trains overhead shed sheets of water.** Wait for one to pass under an awning, or keep the
   umbrella upright as it goes over.
+- **On later streets, the umbrella stores water.** Catch car splashes, train or helicopter wash,
+  and incoming shots to top it up. A close shot can give back a quarter of a shot.
 - **Hold Stop to stand still.** Catch your breath under cover, or wait for a gap in the traffic. You walk on when you let go, and you can keep the umbrella up while you wait.
 - **Sunny breaks and warm vents dry you off**, fast when you're soaked and barely at all when you're not.
   They can rescue a bad start, but don't linger.
@@ -93,7 +98,8 @@ gets the left half when the screen splits again.
 
 **First to 100% wet loses.** Both umbrellas have a water gun. Aim with the umbrella closed
 and fire at close range. Hold it open in the rain to refill, or stand under a gutter for a
-faster refill. Rain and passing trains can soak either player. Traffic and scripted encounters
+faster refill. Blocking a shot or catching a train’s spray also tops it up.
+Rain and passing trains can soak either player. Traffic and scripted encounters
 sit this one out. Both players use the same base equipment, and matches leave your runs alone.
 
 | Action | Gamepad | Left keys | Right keys |

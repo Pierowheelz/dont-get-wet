@@ -224,9 +224,9 @@ func _begin(i: int) -> void:
 	_out_t = 0.0
 	visible = true
 	if _queue[i][4] != null:
-		_hint(String(_queue[i][4]), 3.5)
+		level.teach_once("attacker_%d" % i, String(_queue[i][4]), 3.5)
 	elif i == 0:
-		_hint("Behind you.", 3.0)
+		level.teach_once("pursuer", "Behind you.", 3.0)
 	if posted:
 		_set_phase(Phase.FIRE)    # in plain sight already: no warning
 		_shot_t = FIRST_SHOT_POSTED
@@ -314,7 +314,7 @@ func _fire_control(delta: float, p: Player) -> void:
 	_jet_x = position.x
 	_fired += 1
 	if index == 0 and _fired == 1 and _queue[0][4] == null:
-		_hint("Tilt back ({tilt}) to put the umbrella between you.", 4.0)
+		level.teach_once("pursuer_tilt", "Tilt back ({tilt}) to put the umbrella between you.", 4.0)
 
 
 func _under_arch(x: float) -> bool:
@@ -324,11 +324,6 @@ func _under_arch(x: float) -> bool:
 func _muzzle() -> Transform3D:
 	var t := man.umbrella.global_transform
 	return Transform3D(t.basis, t * Vector3(0.0, Umbrella.SHAFT_LEN + 0.09, 0.0))
-
-
-func _hint(text: String, dur: float) -> void:
-	if level.hud and level.hud.has_method("hint"):
-		level.hud.hint(text, dur)
 
 
 ## Open over him the whole time; tipped forward at the walker while a jet glints.

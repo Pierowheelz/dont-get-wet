@@ -12,7 +12,7 @@ s = Street("atomic_avenue", "Atomic Avenue",
            "Department stores and mirrored glass. Good for watching a man's reflection.",
            aesthetic="neon", neon=0.8, rain=[[0.0, 0.7], [0.5, 0.85], [1.0, 0.95]],
            wind=[[0.0, 0.04], [0.3, 0.1], [0.6, 0.16], [1.0, 0.14]],
-           gusts=False, par_speed=1.25)
+           gusts=False, par_speed=1.08)
 
 
 def seam(tag, w, floors):
@@ -35,7 +35,7 @@ store("plaza", 6, "ATOMIC", "teal", floors=5)
 shop("automat", 8, "shop_lit", "awning", sign="AUTOMAT", color="red", floors=6, awning_style="googie")
 shop("lobby", 6, "doorway", "awning", sign="ATOM HOUSE", color="blue", floors=8, awning_style="marquee")
 shop("milk", 5, "shop_lit", "awning", sign="MILK BAR", color="orange", floors=4, awning_style="googie")
-seam("seam1", 2.5, 4)
+seam("seam1", 2.9, 4)
 shop("radio", 6, "shop_lit", "awning", sign="RADIO", color="red", floors=4, awning_style="googie")
 shop("lot1", 3, "vacant", "none", floors=0)
 shop("cosmo", 6, "shop_dark", "awning", sign="COSMOS", color="green", floors=4)
@@ -45,50 +45,20 @@ seam("alley1", 3, 6)
 shop("jets", 6, "shop_lit", "awning", sign="JET TRAVEL", color="blue", floors=4)
 shop("lot2", 4, "vacant", "none", floors=0)
 shop("drug", 6, "shop_lit", "awning", sign="DRUGS", color="green", floors=4, awning_style="googie")
-store("meridian", 8, "MERIDIAN", "orange", floors=7)
 seam("pipe1", 1.5, 6)
+store("meridian", 8, "MERIDIAN", "orange", floors=7)
 shop("tickets", 5, "shop_lit", "awning", sign="TICKETS", color="red", floors=4)
 # 3. Fission Street: open road, then the Kelvin & Co. arcade of windows
-s.xing("fission", 8)
-shop("bank", 6, "doorway", "awning", sign="SAVINGS", color="blue", floors=6, awning_style="marquee")
-shop("lot3", 4, "vacant", "none", floors=0)
+s.xing("fission", 7)
+shop("bank", 8, "doorway", "awning", sign="SAVINGS", color="blue", floors=6, awning_style="marquee")
+seam("pipe2", 5, 5)
 store("kelvin", 8, "KELVIN & CO", "red", floors=7)
-shop("vac1", 4, "vacant", "none", floors=0)
-store("kelvin2", 6, "KELVIN & CO", "red", floors=7)
-seam("alley2", 3, 5)
-shop("tv", 6, "shop_lit", "awning", sign="TELEVISIONS", color="teal", floors=4, awning_style="googie")
-shop("lot4", 5, "vacant", "none", floors=0)
-shop("records", 6, "shop_lit", "awning", sign="RECORDS", color="orange", floors=4, awning_style="googie")
-# 4. Nucleon Square: wider gaps, a gutter, his longest window stop
-s.xing("nucleon", 9)
-store("nucleon_dept", 8, "NUCLEON", "blue", floors=8)
-shop("lot5", 6, "vacant", "none", floors=0)
-shop("diner", 6, "shop_lit", "awning", sign="SATURN DINER", color="red", floors=4, awning_style="googie")
-seam("pipe2", 1.5, 5)
-shop("volt", 5, "shop_lit", "awning", sign="VOLT", color="green", floors=4)
-shop("lot6", 5, "vacant", "none", floors=0)
-store("orbital", 8, "ORBITAL", "teal", floors=7)
-shop("lot7", 4, "vacant", "none", floors=0)
-shop("barber", 5, "shop_lit", "awning", sign="BARBER", color="blue", floors=4, awning_style="googie")
-# 5. Isotope Row: the wind up, gaps between every store
-s.xing("isotope", 8)
-store("emporium", 8, "THE EMPORIUM", "orange", floors=8)
-shop("lot8", 6, "vacant", "none", floors=0)
-shop("hifi", 5, "shop_lit", "awning", sign="HI-FI", color="orange", floors=4, awning_style="googie")
-seam("alley3", 3, 5)
-shop("nova", 6, "shop_lit", "awning", sign="NOVA", color="blue", floors=4)
-seam("pipe3", 1.5, 6)
-shop("flux", 5, "shop_lit", "awning", sign="FLUX", color="teal", floors=5, awning_style="googie")
-# 6. Positron Street, then the last stores before the inn
-s.xing("positron", 9)
-store("baxters", 8, "BAXTER'S", "red", floors=8)
+# 4. Isotope: the last window, wider gaps and a gutter before the inn
 shop("lot11", 6, "vacant", "none", floors=0)
-shop("luna", 5, "shop_dark", "none", sign="LUNA", color="green", floors=5)
 seam("alley4", 3, 5)
 store("isotope_dept", 8, "ISOTOPE", "blue", floors=7)
-shop("lot12", 6, "vacant", "none", floors=0)
+seam("pipe3", 6, 6)
 shop("pulsar", 5, "shop_lit", "awning", sign="PULSAR", color="orange", floors=5, awning_style="googie")
-shop("lounge", 6, "shop_lit", "awning", sign="LOUNGE", color="red", floors=5, awning_style="googie")
 shop("lot14", 5, "vacant", "none", floors=0)
 seam("pipe4", 1.2, 6)
 shop("mall", 5, "shop_lit", "awning", sign="GIFTS", color="orange", floors=6, awning_style="bubble")
@@ -100,10 +70,6 @@ s.courier(appear_x=s.mid("lobby"), door_x=s.end_x, stops=[
     (s.mid("halcyon"), 3.0),
     (s.mid("meridian"), 2.5),
     (s.mid("kelvin"), 3.0),
-    (s.mid("nucleon_dept"), 4.0),
-    (s.mid("orbital"), 2.5),
-    (s.mid("emporium"), 3.5),
-    (s.mid("baxters"), 3.0),
     (s.mid("isotope_dept"), 2.5),
 ])
 
@@ -111,25 +77,16 @@ s.feature("puddle", s.mid("lot1"), w=1.0)
 s.feature("puddle", s.mid("lot2"), w=1.2)
 s.feature("gutter", s.mid("pipe1"))
 s.feature("puddle", s.start("fission") + 1.2, w=1.4)
-s.feature("puddle", s.mid("vac1"), w=1.2)
-s.feature("gutter", s.mid("alley2"))
-s.feature("puddle", s.mid("lot4"), w=1.2)
-s.feature("puddle", s.start("nucleon") + 1.2, w=1.4)
-s.feature("puddle", s.mid("lot5"), w=1.2)
-s.feature("gutter", s.mid("pipe2"))
-s.feature("puddle", s.mid("lot6"), w=1.2)
-s.feature("puddle", s.start("isotope") + 1.2, w=1.4)
-s.feature("puddle", s.mid("lot8"), w=1.4, deep=True)
-s.feature("gutter", s.mid("pipe3"))
-s.feature("puddle", s.start("positron") + 1.2, w=1.4)
-s.feature("puddle", s.end("positron") - 1.2, w=1.4, deep=True)
+# One warning and a rear splash in the crossing. The passenger comes later, on Skyway.
+s.drive_by(s.end("fission") - 4.5, shot=False)
+s.feature("puddle", s.end("fission") - 1.2, w=1.4, deep=True)
 s.feature("puddle", s.mid("lot11"), w=1.2)
-s.feature("gutter", s.mid("alley4"))
-s.feature("puddle", s.mid("lot12"), w=1.4, deep=True)
+s.feature("gutter", s.mid("pipe2"))
+s.feature("gutter", s.mid("pipe3"))
 s.feature("puddle", s.mid("lot14"), w=1.2)
 s.feature("gutter", s.mid("pipe4"))
 
-for store_tag in ["plaza", "halcyon", "kelvin", "nucleon_dept", "emporium", "baxters"]:
+for store_tag in ["plaza", "halcyon", "kelvin", "isotope_dept"]:
     s.prop("atom_sign", s.start(store_tag) + 1.3)
 s.prop("vending_machine_a", s.start("automat") + 1.2)
 s.prop("bench", s.mid("automat") + 1.5)
@@ -141,26 +98,10 @@ s.prop("phone_booth", s.mid("jets"))
 s.prop("lamp_post", s.mid("lot2"))
 s.prop("street_sign", s.start("fission") - 0.6)
 s.prop("hydrant", s.end("fission") + 0.8)
-s.prop("lamp_post", s.mid("lot3"))
-s.prop("chainlink_fence_4", s.mid("vac1"))
-s.prop("trash_bags", s.start("alley2") + 0.5)
-s.prop("parking_meter", s.start("lot4") + 1.0)
-s.prop("street_sign", s.start("nucleon") - 0.6)
-s.prop("mailbox", s.end("nucleon") + 1.0)
-s.prop("lamp_post", s.mid("lot5"))
-s.prop("phone_booth", s.mid("diner") + 1.5)
-s.prop("cardboard_boxes", s.start("lot6") + 1.0)
-s.prop("lamp_post", s.mid("lot7"))
-s.prop("street_sign", s.start("isotope") - 0.6)
-s.prop("hydrant", s.end("isotope") + 0.8)
-s.prop("lamp_post", s.mid("lot8"))
-s.prop("trash_bags", s.mid("alley3"))
-s.prop("street_sign", s.start("positron") - 0.6)
-s.prop("hydrant", s.end("positron") + 0.8)
+s.prop("trash_bags", s.start("pipe2") + 0.5)
 s.prop("lamp_post", s.mid("lot11"))
 s.prop("crates", s.start("alley4") + 0.5)
-s.prop("parking_meter", s.start("lot12") + 1.0)
-s.prop("sandwich_board", s.start("lounge") + 1.0)
+s.prop("parking_meter", s.start("pipe3") + 1.0)
 s.prop("trash_can", s.end("lot14") - 1.5)
 s.prop("bench", s.mid("mall") + 1.5)
 s.prop("newspaper_box", s.end("inn") + 1.0)
@@ -171,13 +112,9 @@ s.set_piece("Atom Plaza", 0.0, s.end("cosmo"),
 s.set_piece("Halcyon's", s.start("halcyon"), s.end("tickets"),
             "his first window stop: the walker has to stop well short of him (hold stop), then gaps "
             "between stores and a gutter, at his pace rather than the walker's")
-s.set_piece("Fission Street", s.start("fission"), s.end("records"),
-            "open road and the Kelvin & Co. windows: stopping behind him in the open, umbrella up")
-s.set_piece("Nucleon Square", s.start("nucleon"), s.end("barber"),
-            "his longest window stop, wider gaps and a gutter as the rain and wind rise")
-s.set_piece("Isotope Row", s.start("isotope"), s.end("flux"),
-            "gaps between every store and a gutter: keeping him in frame while the umbrella stays up")
-s.set_piece("Positron Street", s.start("positron"), s.end("inn"),
-            "the last stores and windows; he goes into the inn just ahead of the walker")
+s.set_piece("Fission Street", s.start("fission"), s.end("kelvin"),
+            "a car overtakes in the crossing: tilt back for the splash, then stop short of Kelvin & Co.")
+s.set_piece("Isotope", s.start("lot11"), s.end("inn"),
+            "his last window stop, then wide gaps and a gutter before he goes into the inn")
 
 s.write()

@@ -617,7 +617,7 @@ func _check_checkpoints() -> void:
 func _take_checkpoint(i: int) -> void:
 	Game.checkpoint = {"id": level_id, "index": i, "x": float(checkpoints[i]), "wet": player.wet,
 		"stamina": player.stamina, "exhausted": player.exhausted, "elapsed": elapsed, "stats": player.stats.duplicate(),
-		"seen": _seen.duplicate(), "car_hints": _car_hints, "shots": player.gun.shots}
+		"seen": _seen.duplicate(), "shots": player.gun.shots}
 	if courier:
 		Game.checkpoint["courier"] = courier.suspicion
 	_next_cp = i + 1
@@ -637,19 +637,18 @@ func _restore_checkpoint() -> void:
 	player.gun.shots = cp.get("shots", player.gun.shots)
 	elapsed = cp["elapsed"]
 	_seen = cp["seen"].duplicate()
-	_car_hints = cp["car_hints"]
 	_next_cp = int(cp["index"]) + 1
 	resumed = true
 
 
-var _hints: Array = []   # [x, text, duration] from the level's `hints`, ascending x
+var _hints: Array = []   # [x, text, duration, lesson] from the level's `hints`, ascending x
 var _next_hint := 0
 
 
 ## A checkpoint resume spawns the walker past some hints; those stay spent.
 func _load_hints() -> void:
 	for h in data.get("hints", []):
-		_hints.append([float(h["x"]), String(h["text"]), float(h.get("dur", 4.0))])
+		_hints.append([float(h["x"]), String(h["text"]), float(h.get("dur", 4.0)), String(h.get("lesson", ""))])
 	_hints.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	while _next_hint < _hints.size() and _hints[_next_hint][0] <= player.position.x:
 		_next_hint += 1
@@ -660,7 +659,9 @@ func _street_hints() -> void:
 	while _next_hint < _hints.size() and player.position.x >= _hints[_next_hint][0]:
 		var h: Array = _hints[_next_hint]
 		_next_hint += 1
-		if hud:
+		if h[3] != "":
+			teach_once(h[3], h[1], h[2])
+		elif hud:
 			hud.hint(h[1], h[2])
 
 
@@ -672,7 +673,33 @@ func hint_once(key: String, text: String, dur := 4.0) -> void:
 	hud.hint(text, dur)
 
 
-## One-off contextual hints the first time each mechanic shows up in a level.
+## Mechanics are taught only on the first street to use them on either route. Narrative
+## lines use hint_once or street hints instead and still play on replays.
+const INTRO_STREETS := {
+	"gutter": ["main_street"], "sun": ["main_street"], "stop": ["main_street"],
+	"wind": ["canal_row", "neon_junction"], "car": ["mill_road", "arcade_lane"],
+	"train": ["viaduct_road", "telstar_parade"], "gun": ["the_bypass", "rocket_row"],
+	"drive_by": ["the_bypass", "atomic_avenue"],
+	"pursuer": ["viaduct_road"], "pursuer_tilt": ["viaduct_road"],
+	"courier": ["atomic_avenue"], "courier_window": ["atomic_avenue"], "courier_glance": ["atomic_avenue"],
+	"henchman": ["rocket_row"], "rotor": ["skyway_terminal"], "gust": ["long_lane"], "runner": ["long_lane"],
+}
+
+
+func teach_once(key: String, text: String, dur := 4.0) -> void:
+	if _seen.has(key) or hud == null:
+		return
+	_seen[key] = true
+	if Game.branch.has(level_id):
+		if INTRO_STREETS.has(key) and level_id not in INTRO_STREETS[key]:
+			return
+		if Game.run.completed.has(level_id) or Game.run.taught.has(key):
+			return
+		Game.run.taught.append(key)
+		Game.save_game()
+	hud.hint(text, dur)
+
+
 func _first_encounters() -> void:
 	if hud == null or not hud.has_method("hint") or player.state != Player.State.WALK:
 		return
@@ -680,23 +707,19 @@ func _first_encounters() -> void:
 	if not _seen.has("gutter"):
 		for g in gutters:
 			if g - x > 0.0 and g - x < 5.0:
-				_seen["gutter"] = true
-				hud.hint("Overflowing gutter — keep the umbrella upright.", 3.5)
+				teach_once("gutter", "Overflowing gutter — keep the umbrella upright.", 3.5)
+				break
 	if not _seen.has("sun"):
 		for z in sun_zones:
 			if z[0] - x > 0.0 and z[0] - x < 4.0:
-				_seen["sun"] = true
-				hud.hint("A break in the clouds. Close the umbrella and let the sun dry you off.", 3.5)
+				teach_once("sun", "A break in the clouds. Close the umbrella and let the sun dry you off.", 3.5)
+				break
 	if not _seen.has("wind") and absf(wind(x, false)) > 0.18:
-		_seen["wind"] = true
-		hud.hint("The wind is slanting the rain — tilt the umbrella into it ({tilt}).", 4.0)
-	if not _seen.has("gun") and player.gun.armed and elapsed > 1.5:
-		_seen["gun"] = true
-		if not Game.run.completed.any(func(id: String) -> bool: return Game.street_number(id) >= Game.GUN_FROM):
-			hud.hint("There's a reason the umbrella is heavy. ({fire})", 5.0)
-	if not _seen.has("stop") and player.stamina <= Tun.f("stop_threshold") * Tun.f("stamina_max") and player.sheltered:
-		_seen["stop"] = true
-		hud.hint("Puffed out? Hold {stop} to stand still under cover and catch your breath.", 3.5)
+		teach_once("wind", "The wind is slanting the rain — tilt the umbrella into it ({tilt}).", 4.0)
+	if player.gun.armed and elapsed > 1.5:
+		teach_once("gun", "There's a reason the umbrella is heavy. ({fire})", 5.0)
+	if player.stamina <= Tun.f("stop_threshold") * Tun.f("stamina_max") and player.sheltered:
+		teach_once("stop", "Puffed out? Hold {stop} to stand still under cover and catch your breath.", 3.5)
 
 
 const PHONE_ANSWER_M := 1.5
@@ -711,8 +734,7 @@ func _train_and_phone_hints(delta: float) -> void:
 		return
 	var x := player.position.x
 	if not _seen.has("train") and player.state == Player.State.WALK and wash_eta(x, elapsed) <= Track.WARN_S:
-		_seen["train"] = true
-		hud.hint("Trains splash as they pass. Hold the umbrella upright, or stop under an awning.", 4.5)
+		teach_once("train", "Trains splash as they pass. Hold the umbrella upright, or stop under an awning.", 4.5)
 	var near := -1
 	for i in phones.size():
 		if phones[i]["line"] != "" and absf(phones[i]["x"] - x) < PHONE_ANSWER_M and phone_ringing(i, x):
@@ -761,13 +783,8 @@ func _update_camera(delta: float) -> void:
 
 # --- flow -----------------------------------------------------------------------------------
 
-var _car_hints := 0
-
-
 func _on_car_approaching() -> void:
-	if _car_hints < 2 and hud and hud.has_method("hint"):
-		_car_hints += 1
-		hud.hint("Headlights! Tilt the umbrella forward to block the splash  ({tilt_forward})", 3.5)
+	teach_once("car", "Headlights! Tilt the umbrella forward to block the splash ({tilt_forward})", 3.5)
 
 
 const WALK_OFF_S := 5.0

@@ -564,6 +564,7 @@ func _settings() -> void:
 		Game.settings["graphics_checked"] = true
 		Game.save_game()
 		_apply_quality())
+	_toggle_row("Card narration", "narration", Callable())
 	_slider_row("Music", "music")
 	_slider_row("Sound effects", "sfx")
 	var reset := _btn("Reset progress…", _confirm_reset, &"RowButton")
