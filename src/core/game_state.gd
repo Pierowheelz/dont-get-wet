@@ -41,7 +41,7 @@ var last_result: Dictionary = {}
 var checkpoint: Dictionary = {}     # latest checkpoint of the level being played (Level._take_checkpoint); memory only, never saved
 var resuming := false               # play_level(id, true) asked the next Level to restore `checkpoint`
 var checkpoint_restarts := 0        # checkpoint resumes since the level was last started over; each costs score
-var settings := {"painterly": true, "music": 0.7, "sfx": 1.0, "narration": false, "touch_controls": false, "low_quality": false, "fullscreen": true,
+var settings := {"painterly": true, "music": 0.7, "sfx": 1.0, "narration": true, "touch_controls": false, "low_quality": false, "fullscreen": true,
 		"graphics_checked": false}   # graphics_checked: GraphicsCheck has run, or the player set Low graphics
 var _narrator := AudioStreamPlayer.new()
 

@@ -50,7 +50,7 @@ On first launch the game times your graphics card on the title screen, and turns
 if it would struggle. You can switch it back in **Settings**. If a street still runs below 60 fps, the
 game draws it at a lower resolution until it catches up.
 
-Switch on **Card narration** in Settings to hear the story cards through an old telephone.
+Story cards play through an old telephone by default. You can turn off **Card narration** in Settings.
 The voice-over plays offline and follows the Sound effects slider.
 
 ## How to play

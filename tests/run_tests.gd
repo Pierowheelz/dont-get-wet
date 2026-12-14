@@ -120,7 +120,7 @@ func _test_street_text() -> void:
 			if Game.nodes[id].has(card) and not ResourceLoader.exists("res://assets/audio/narration/%s_%s.ogg" % [id, card]):
 				missing.append([id, card])
 	check(missing.is_empty(), "all story cards have a voice clip, missing %s" % [missing])
-	Game.settings["narration"] = true
+	check(Game.settings["narration"], "card narration is on by default")
 	var spoken := Game._show_loading("atomic_avenue")
 	check(Game._narrator.playing and Game._narrator.stream.resource_path.ends_with("atomic_avenue_load.ogg"),
 		"optional narration plays the matching loading line")
@@ -141,7 +141,6 @@ func _test_street_text() -> void:
 	check(not Game._narrator.playing and is_equal_approx(duel, Game.loading_seconds("First to 100% wet loses.", 0.0)),
 		"deathmatch times its own instruction without the campaign voice")
 	Game.deathmatch = false
-	Game.settings["narration"] = false
 	Game.hide_loading()
 
 
@@ -2372,6 +2371,7 @@ func _run_tests() -> void:
 		f.close()
 		Game.load_game()
 	legacy.call(rnb, [start, lnb, rnb])
+	check(Game.settings["narration"], "saves without a narration preference keep the default")
 	check(Game.runs.keys() == ["right"] and Game.run.direction == "right" and Game.run.current_node == rnb,
 		"old save on both sides migrates to current_node's side: %s" % [Game.runs.keys()])
 	check(Game.run.tokens == 9 and Game.run.upgrades[&"light"] == 2 and Game.run.best.has(start) and Game.settings["music"] == 0.3,
@@ -2432,9 +2432,13 @@ func _run_tests() -> void:
 	Game.new_run("right")
 	Game.run.tokens = 3
 	Game.run.completed = [start]
+	Game.settings["narration"] = false
 	Game.save_game()
+	Game.settings["narration"] = true
 	Game.runs = {}
 	Game.load_game()
+	check(not Game.settings["narration"], "a saved preference to mute narration survives reloading")
+	Game.settings["narration"] = true
 	var l: Run = Game.runs.get("left")
 	var r: Run = Game.runs.get("right")
 	check(l != null and r != null and Game.run == r, "both runs reload, the last one played is active")

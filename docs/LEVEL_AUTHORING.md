@@ -336,11 +336,18 @@ if it soaks him within 1.5 s.
 **Card narration.** After editing `load` or `outro`, run
 `python tools/audio/narration.py MODEL_DIR STREET_ID` and reimport in Godot. The script lists
 the offline model files. `READINGS` in that script matches the exact text, joining multiline
-cards with a space. New wording falls back to automatic pronunciation. For a directed take,
-mark primary stress with `ˈ`, secondary stress with `ˌ` and a longer pause with `|`. The word
-times in seconds give stressed vowels a small lift through the telephone effect. Recheck
-those times after changing the phrasing or speed. Listen to the clips in
-`assets/audio/narration/` with Card narration on.
+cards with a space. New wording falls back to automatic pronunciation. A `Reading` holds
+one or two takes. Use `gap_ms` to leave space between separate thoughts. In each take,
+mark primary stress with `ˈ` and secondary stress with `ˌ`. Join phonemes across a word
+boundary to keep a phrase like “flight number” together.
+
+For a conversational reading, try recording a cue before or after the dialogue.
+For example, `lead=(WALK_IN, 900)` keeps the audio from 900 ms onward. A `tail` cue
+keeps the audio up to the specified time. Pick the cut in quiet audio before the
+telephone effect and slowdown. The `stress` pairs adjust gain in dB at vowel centres
+in seconds in the finished clip. Recheck these timings after changing a take. Listen
+through the whole card with narration on to check the delivery and make sure no cue
+is audible.
 Leave either field out for a silent card. Loading cards stay up for at least two seconds.
 Allow one second for the street name plus one third of a second per word in `load`.
 The game also allows the full recording plus a quarter second, even with narration off.

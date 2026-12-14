@@ -107,7 +107,7 @@
    "blurb": "The last brick terraces before the fields. Nobody comes out this far.",
    "difficulty": 4,
    "file": "res://levels/kiln_street.json",
-   "outro": "You asked for a room at the back.",
+   "outro": "You asked for the room at the back.",
    "load": "Quiet street. You'd hear anyone behind you.",
    "fail": [
     "You're walking back to the city now.",
