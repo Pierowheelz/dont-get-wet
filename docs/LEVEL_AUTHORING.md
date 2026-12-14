@@ -341,6 +341,15 @@ one or two takes. Use `gap_ms` to leave space between separate thoughts. In each
 mark primary stress with `ˈ` and secondary stress with `ˌ`. Join phonemes across a word
 boundary to keep a phrase like “flight number” together.
 
+Use the linked Kokoro v1.0 export. The renderer adds timing and pitch controls to
+the model in memory. A mark like `æ[+2]` gives the vowel two extra 25 ms steps
+before slowdown. Use `.[+6]` for a longer beat at a sentence break. Listen back
+to check the transition, as lengthening a stop can also draw out the consonant.
+`pitch` pairs give the time in milliseconds from the start of the **untrimmed**
+take (including cues) and a shift in semitones from the predicted pitch. The
+renderer interpolates between points. Use `style` to audition another row of
+the voice bank, which otherwise follows the token count.
+
 For a conversational reading, try recording a cue before or after the dialogue.
 For example, `lead=(WALK_IN, 900)` keeps the audio from 900 ms onward. A `tail` cue
 keeps the audio up to the specified time. Pick the cut in quiet audio before the
