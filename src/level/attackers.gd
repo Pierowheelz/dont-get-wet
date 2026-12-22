@@ -224,7 +224,7 @@ func _begin(i: int) -> void:
 	_out_t = 0.0
 	visible = true
 	if _queue[i][4] != null:
-		level.teach_once("attacker_%d" % i, String(_queue[i][4]), 3.5)
+		level.hint_once("attacker_%d" % i, String(_queue[i][4]), 3.5)
 	elif i == 0:
 		level.teach_once("pursuer", "Behind you.", 3.0)
 	if posted:

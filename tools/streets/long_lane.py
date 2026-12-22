@@ -102,7 +102,7 @@ s.feature("puddle", s.mid("house13"), w=1.4)
 s.feature("puddle", s.mid("house17"), w=1.4, deep=True)
 s.feature("puddle", s.mid("house19"), w=1.2)
 
-s.hint(s.start("tree1") + 2.0, "The trees keep most of it off. Not all of it.", 4.0, lesson="trees")
+s.hint(s.start("tree1") + 2.0, "The trees keep most of it off. Not all of it.", 4.0)
 
 # Gusts: under the trees past the flats, under the gums, and the strongest under the last trees.
 s.squall(s.start("tree6") + 2.0, dur=3.0)

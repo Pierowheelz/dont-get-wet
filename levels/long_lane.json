@@ -115,7 +115,7 @@
   {"id": "lamp_post", "x": 395.1}
  ],
  "hints": [
-  {"x": 38.0, "text": "The trees keep most of it off. Not all of it.", "dur": 4.0, "lesson": "trees"},
+  {"x": 38.0, "text": "The trees keep most of it off. Not all of it.", "dur": 4.0},
   {"x": 222.5, "text": "Yellow raincoat. Behind the wheel.", "dur": 4.0}
  ],
  "drive_bys": [

@@ -261,15 +261,15 @@ standing still in a doorway with the umbrella furled. Scenery only: put them und
 features. `facing` is `"street"` (the default: he faces up the street, the way the walker goes) or
 `"away"` (`s.figure(x, facing="away")`: he faces the building, back to the camera).
 
-**`hints`** (`s.hint(x, text, dur=4.0, lesson=None)`) show when the walker passes `x`.
+**`hints`** (`s.hint(x, text, dur=4.0)`) show when the walker passes `x`.
 The HUD gives each line 1.5 times its base duration in unpaused play. The text takes the same
 `{stop}`, `{hurry}`, `{tilt}`, `{tilt_forward}` and `{umbrella}` tokens as the built-in hints.
 A checkpoint resume skips every hint at or before the checkpoint.
 
-Story lines play once per attempt. Give a feature prompt a stable `lesson` key so it plays
-once per direction, even across retries and save loads. Use `Level.teach_once` for an event-driven
-lesson and list the introductory street on each applicable route in `Level.INTRO_STREETS` for
-recurring mechanics. Keep prompts apart because the next line replaces the one on screen.
+Every line plays once per attempt, retries and replays included. A feature that recurs on later
+streets is captioned only where each direction introduces it: show it with `Level.teach_once` and
+list its introductory streets in `Level.INTRO_STREETS`. Use `Level.hint_once` for a one-off event.
+Keep prompts apart because the next line replaces the one on screen.
 
 **`follower`** (`{"appear": [{"x", "hold"}]}`; `s.follower(x, hold)` once per appearance) is
 a scripted NPC in a long raincoat and fedora, on the walker's own model and gait. When the walker passes an `appear` x, he walks in from the left edge of the frame on
@@ -512,7 +512,7 @@ down the street like the `figures` around them. The rules, all in `src/level/hen
   while the walker is in range and in the frame.
 - **Soaked.** Each is an `NpcBody`: two clean hits of the walker's shot soak him and he plays the defeat
   walk. A man is *dealt with* when he is soaked or the walker comes within 1 m of him (`dealt_with`).
-- **Hint.** The first man to open up on Rocket Row shows "He's looking for you..." once per run.
+- **Hint.** The first man to open up on Rocket Row shows "He's looking for you..." once per attempt.
 - **Checkpoints.** A resume leaves out every man more than 7.5 m behind it. Put each checkpoint at
   least 12 m short of the next man, so a resume starts out of range (`s.checkpoints` by hand if the
   solver lands too close), and put refill gutters outside every man's range: the bots never refill
@@ -543,7 +543,7 @@ near lane of the road (z 5.4) from behind the walker, one at a time. When the wa
 - **Warning:** the engine and tyre hiss (`car_pass`) from the left while the car is still out of
   shot, 34 m back; its headlights, dipped toward the kerb, sweep the pavement ahead of him. The
   camera eases out (`Level.camera_pull`, 6 m, plus 0.12 m of height per metre) so the lane is in
-  frame. The first one on Atomic Avenue and The Bypass teaches the backward tilt once per run.
+  frame. The first one on Atomic Avenue and The Bypass teaches the backward tilt once per attempt.
   Atomic Avenue uses a single splash-only pass in the Fission Street crossing.
 - **Splash:** from when its kerb-side front wheel is 7 m behind him until it draws level, the wheel
   throws six bursts of road water (`DropletBurst`, cause `splash`) up and over at the pavement,
@@ -606,7 +606,7 @@ one waits until the last has gone). When the walker passes `x`:
 
 He is an `NpcBody` with his umbrella furled, so nothing protects him from the walker's shots: two
 clean hits soak him, he gives up as the walker does, and that run is over (a jet already in the air
-flies on). The first runner each run shows "Running feet. Tilt toward him as he goes by ({tilt})."
+flies on). The first runner each attempt shows "Running feet. Tilt toward him as he goes by ({tilt})."
 unless his entry has a `hint`, which shows instead as he comes. A checkpoint resume skips every runner
 whose `x` is behind it. The bots open up and stop resting from his first footstep (`threat()`, never
 from `x`) and tilt toward him (`side()`) from his glint (`brace()`): the perfect bot gets the canopy
@@ -640,7 +640,7 @@ walker passes `x`:
   triggered; its searchlight sweeps the pavement about 9 m ahead of it; while it is within 28 m of him
   the camera eases out 4 m (`Level.camera_pull`, as for a drive-by) so it is seen whole, and it
   shakes as it goes over; under it the rain is driven in sideways and spray blows out along the
-  pavement. The first one each run shows "Rotor wash! It blows the rain in under cover. Umbrella
+  pavement. The first one each attempt shows "Rotor wash! It blows the rain in under cover. Umbrella
   up ({umbrella})." 3.5 s before its wash reaches him. Its rotor hub flies 1.7 m under the top of that
   eased-out frame, between 11 and 14 m up: a camera that shows less than 12.7 m of height where it
   flies cuts its rotor off.
@@ -687,7 +687,7 @@ gusts that come down a country lane. When the walker passes `x`:
 - **Telegraph.** The roar (`gust_loop`) rises from upwind from the moment it is triggered and comes
   past him with the gust; leaves and spray stream along the hedge tops toward him ahead of its front;
   the trees and hedges thrash as it reaches them (and stir just ahead of it); under the trees their
-  water comes down in big drops. The first one each run shows "A gust. Umbrella up under the
+  water comes down in big drops. The first one each attempt shows "A gust. Umbrella up under the
   trees ({umbrella})." as it is triggered.
 - **Foliage.** Every node in group `&"foliage"` thrashes by the gust at its own x. One with a
   `set_gust(v: float)` method is driven through it (v 0..1); otherwise every ShaderMaterial on it or

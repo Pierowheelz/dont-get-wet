@@ -36,7 +36,7 @@ var _sound: UISound
 var _hint_t := 0.0
 var _hint_template := ""
 var _hint_tween: Tween
-var _tutorial: Array = []   # [play seconds, lesson, text] still to show
+var _tutorial: Array = []   # [play seconds, key, text] still to show
 var _play_t := 0.0          # seconds of unpaused play since the street started
 var _wet := 0.0          # displayed (smoothed) 0..1
 var _sta := 1.0
@@ -211,7 +211,7 @@ func _process(delta: float) -> void:
 		_play_t += delta
 		while not _tutorial.is_empty() and _play_t >= _tutorial[0][0]:
 			var line: Array = _tutorial.pop_front()
-			level.teach_once(line[1], line[2], 5.0)
+			level.hint_once(line[1], line[2], 5.0)
 		if _hint_t > 0.0:
 			_hint_t -= delta
 			if _hint_t < 0.6:

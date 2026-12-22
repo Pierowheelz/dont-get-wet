@@ -644,14 +644,14 @@ func _restore_checkpoint() -> void:
 	resumed = true
 
 
-var _hints: Array = []   # [x, text, duration, lesson] from the level's `hints`, ascending x
+var _hints: Array = []   # [x, text, duration] from the level's `hints`, ascending x
 var _next_hint := 0
 
 
 ## A checkpoint resume spawns the walker past some hints; those stay spent.
 func _load_hints() -> void:
 	for h in data.get("hints", []):
-		_hints.append([float(h["x"]), String(h["text"]), float(h.get("dur", 4.0)), String(h.get("lesson", ""))])
+		_hints.append([float(h["x"]), String(h["text"]), float(h.get("dur", 4.0))])
 	_hints.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	while _next_hint < _hints.size() and _hints[_next_hint][0] <= player.position.x:
 		_next_hint += 1
@@ -662,9 +662,7 @@ func _street_hints() -> void:
 	while _next_hint < _hints.size() and player.position.x >= _hints[_next_hint][0]:
 		var h: Array = _hints[_next_hint]
 		_next_hint += 1
-		if h[3] != "":
-			teach_once(h[3], h[1], h[2])
-		elif hud:
+		if hud:
 			hud.hint(h[1], h[2])
 
 
@@ -676,8 +674,7 @@ func hint_once(key: String, text: String, dur := 4.0) -> void:
 	hud.hint(text, dur)
 
 
-## Mechanics are taught only on the first street to use them on either route. Narrative
-## lines use hint_once or street hints instead and still play on replays.
+## The street on each side of the start that introduces a feature: the only one to caption it.
 const INTRO_STREETS := {
 	"gutter": ["main_street"], "sun": ["main_street"], "stop": ["main_street"],
 	"wind": ["canal_row", "neon_junction"], "car": ["mill_road", "arcade_lane"],
@@ -689,18 +686,13 @@ const INTRO_STREETS := {
 }
 
 
+## A hint for a feature in INTRO_STREETS, once per attempt on its introductory street. A failed attempt
+## or an earlier finish doesn't use it up: the player is about to need it again.
 func teach_once(key: String, text: String, dur := 4.0) -> void:
-	if _seen.has(key) or hud == null:
+	if Game.branch.has(level_id) and level_id not in INTRO_STREETS[key]:
+		_seen[key] = true
 		return
-	_seen[key] = true
-	if Game.branch.has(level_id):
-		if INTRO_STREETS.has(key) and level_id not in INTRO_STREETS[key]:
-			return
-		if Game.run.completed.has(level_id) or Game.run.taught.has(key):
-			return
-		Game.run.taught.append(key)
-		Game.save_game()
-	hud.hint(text, dur)
+	hint_once(key, text, dur)
 
 
 func _first_encounters() -> void:
