@@ -227,6 +227,11 @@ func _process(delta: float) -> void:
 		_toggle_pause()
 
 
+## An end card (arrived, failed, a duel won) covers the street.
+func card_up() -> bool:
+	return _overlay != null
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _result_tween and _result_tween.is_running() and (event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"ui_cancel")):
 		get_viewport().set_input_as_handled()
@@ -660,7 +665,7 @@ func show_result(r: Dictionary) -> void:
 		score_lbl.text = str(shown), 0.0, float(r["score"]), count_time).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void:
 		stamp.modulate.a = 1.0
-		_sound.play(&"umbrella_open", 0.0, 0.8)
+		_sound.play(&"stamp", -5.0)
 		var st := create_tween().set_parallel()
 		st.tween_property(stamp, "scale", Vector2.ONE, 0.22).from(Vector2(2.6, 2.6)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		st.tween_property(stamp, "rotation", deg_to_rad(-10.0), 0.22).from(deg_to_rad(-30.0))
@@ -682,7 +687,7 @@ func show_result(r: Dictionary) -> void:
 	tw.tween_property(tokens_lbl, "modulate:a", 1.0, 0.3)
 	for c in coins:
 		tw.tween_callback(func() -> void:
-			_sound.play(&"token", -6.0)
+			_sound.play(&"coin", -11.0, 1.0 + 0.012 * coins.find(c))
 			var ct := create_tween().set_parallel()
 			ct.tween_property(c, "modulate:a", 1.0, 0.1)
 			ct.tween_property(c, "scale", Vector2.ONE, 0.25).from(Vector2(0.2, 0.2)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))

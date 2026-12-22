@@ -104,9 +104,13 @@ Required: `sidewalk.tres`, `asphalt_wet.tres`, `curb.tres`, `brick_red.tres`, `b
 
 `rain_light_loop`, `rain_heavy_loop`, `rain_on_umbrella_loop`, `rain_on_awning_loop`, `gutter_loop`,
 `wind_loop`, `traffic_distant_loop`, `footstep_wet_1..4`, `footstep_run_1..4`, `puddle_splash`,
-`car_pass`, `car_splash`, `umbrella_open`, `umbrella_close`, `umbrella_drop`, `ui_move`,
-`ui_confirm`, `ui_back`, `ui_denied`, `fail_sting`, `win_sting`, `token`, `door_open`, `car_hit`,
-`music_menu_loop`, `music_level_loop`, `phone_ring`, `train_pass` (a monorail train passing
+`squelch_1..4` (a soaked shoe, over the footstep), `car_pass`, `car_splash` (the water lands 0.1 s
+in), `umbrella_open`, `umbrella_close`, `umbrella_drop`, `ui_move`,
+`ui_confirm`, `ui_back`, `ui_denied`, `fail_sting`, `win_sting`, `token`, `coin` (one of several
+tokens on the result card), `stamp` (its grade), `door_open`, `car_door` (the same without the shop
+bell), `car_hit`,
+`music_menu_loop`, `music_level_loop`, `music_tail_loop` (streets of difficulty 5 and up),
+`fire_barrel_loop`, `warm_vent_loop` (mono, placed at the barrel or grating), `phone_ring`, `train_pass` (a monorail train passing
 overhead, its nose passing 2.4 s in), `rotor_loop` (a turbine helicopter close overhead: three-bladed
 rotor slap at 9 Hz, turbine whine, tail-rotor buzz; mono, the game places it on the helicopter),
 `gust_loop` (a squall's gust in the hedges and trees: roar, buffeting, leaves thrashing; mono, the

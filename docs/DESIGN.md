@@ -234,7 +234,9 @@ a barn, a lychgate, a pub) is built and kept for the last street, The County Roa
 
 Layered rain (intensity follows `rain_intensity`), rain-on-umbrella drumming that fades with open
 fraction, rain-on-awning patter when under cover, footsteps (wet), distant traffic, shop hums, music
-that thins when you're drenched.
+that thins when you're drenched. Shoes squelch from about half wet. A splash is heard when the water
+lands on you or your canopy, not when the last drop is spent. Fire barrels and warm vents can be
+heard. Streets of difficulty 5 and up play a tenser score. The street drops back behind an end card.
 
 ## 10. Tech
 

@@ -13,6 +13,11 @@ var _open_dir := [0, 0]
 var _music_filter: AudioEffectLowPassFilter
 var _rain_filter: AudioEffectLowPassFilter
 var _cache := {}
+var _heard := {}               # [body, blocked, attack] -> when its last hit sounded
+var _elapsed := 0.0
+var _card := 0.0               # 0 on the street, 1 behind the result card
+const HIT_GAP_S := 0.5
+const TENSE_FROM := 5         # streets of this difficulty and up play the tenser score
 
 
 func _ready() -> void:
@@ -24,7 +29,8 @@ func _ready() -> void:
 	_loop("gutter_umb", "gutter_on_umbrella_loop", "SFX")
 	_loop("wind", "wind_loop", "SFX")
 	_loop("traffic", "traffic_distant_loop", "SFX")
-	_loop("music", "music_level_loop", "Music")
+	var node: Dictionary = Game.nodes.get(level.level_id, {})
+	_loop("music", "music_tail_loop" if int(node.get("difficulty", 1)) >= TENSE_FROM else "music_level_loop", "Music")
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		p.bus = &"SFX"
@@ -49,13 +55,46 @@ func _ready() -> void:
 	for car in level.cars:
 		car.approaching.connect(func() -> void: _play_3d("car_pass", car, 4.0))
 		car.splashed_puddle.connect(func(at: Vector3) -> void: _play_3d_at("car_splash", at, 2.0))
+	for f in level.data.get("features", []):
+		if f["type"] in ["fire_barrel", "vent"]:
+			_warm_spot("fire_barrel_loop" if f["type"] == "fire_barrel" else "warm_vent_loop", float(f["x"]))
+
+
+## Water arriving on someone, called by DropletBurst as it lands: on their canopy, or on them. The
+## several bursts of one splash share `attack` 0 and count as one arrival; each shot has its own.
+func water_hit(body: WetBody, blocked: bool, share: float, attack: int) -> void:
+	var key := [body.get_instance_id(), blocked, attack]
+	if not body is Player or _elapsed - float(_heard.get(key, -9.0)) < HIT_GAP_S:
+		return
+	_heard[key] = _elapsed
+	if blocked:
+		play("puddle_splash", -3.0, 1.3)
+	else:
+		play("car_splash", lerpf(-12.0, -1.0, clampf(share, 0.0, 1.0)), 1.4)
+
+
+func _warm_spot(file: String, x: float) -> void:
+	var s := _stream(file)
+	if s == null:
+		return
+	var p3 := AudioStreamPlayer3D.new()
+	p3.stream = s
+	p3.bus = &"SFX"
+	p3.volume_db = 7.0
+	p3.unit_size = 2.4
+	p3.max_distance = 16.0
+	p3.position = Vector3(x, 0.8, 1.2)
+	p3.autoplay = true
+	level.world.add_child(p3)
 
 
 func _listen(pl: Player) -> void:
 	pl.footstep.connect(func(running: bool) -> void:
-		play(("footstep_run_%d" if running else "footstep_wet_%d") % randi_range(1, 4), -8.0 if not running else -5.0, randf_range(0.92, 1.08)))
+		play(("footstep_run_%d" if running else "footstep_wet_%d") % randi_range(1, 4), -8.0 if not running else -5.0, randf_range(0.92, 1.08))
+		var soaked := clampf((pl.wet / pl.wet_max() - 0.45) / 0.45, 0.0, 1.0)
+		if soaked > 0.0:
+			play("squelch_%d" % randi_range(1, 4), lerpf(-20.0, -9.0, soaked), randf_range(0.88, 1.08)))
 	pl.puddle_stepped.connect(func(_p: Vector3, running: bool) -> void: play("puddle_splash", 0.0 if running else -4.0))
-	pl.splashed.connect(func(amount: float) -> void: play("car_splash", lerpf(-8.0, 2.0, clampf(amount / 25.0, 0.0, 1.0))))
 	if level.deathmatch:
 		return
 	pl.defeated.connect(func() -> void:
@@ -236,9 +275,15 @@ func _process(delta: float) -> void:
 	wind = maxf(wind, level.storm * 0.6)
 	var heavy := clampf((inten - 0.8) / 0.5, 0.0, 1.0)
 	var under_umbrella := pl.umbrella.open > 0.3 and (not other or other.umbrella.open > 0.3)
+	_elapsed += delta
+	# Behind the result card the street drops away, and further while the narrator speaks.
+	_card = move_toward(_card, 1.0 if level.finished or (level.hud and level.hud.card_up()) else 0.0, delta / 1.5)
+	var away := lerpf(1.0, 0.45, _card)
+	# In a sun break the rain either side is still falling, so its sound thins instead of stopping.
+	var near := maxf(inten, 0.3 * level.rain_intensity_raw(x)) * away
 	# Open-rain bed: always present, muffled when sheltered / under the umbrella.
-	_set_loop("rain_light", inten * (1.0 - heavy * 0.6) * 0.8, delta)
-	_set_loop("rain_heavy", inten * heavy * 0.9, delta)
+	_set_loop("rain_light", near * (1.0 - heavy * 0.6) * 0.8, delta)
+	_set_loop("rain_heavy", near * heavy * 0.9, delta)
 	if _rain_filter:
 		var target := 20000.0
 		if sheltered:
@@ -246,17 +291,21 @@ func _process(delta: float) -> void:
 		elif under_umbrella:
 			target = 5000.0
 		_rain_filter.cutoff_hz = lerpf(_rain_filter.cutoff_hz, target, 1.0 - exp(-5.0 * delta))
-	_set_loop("awning", (0.75 if sheltered else 0.0) * inten, delta)
-	_set_loop("umbrella", patter * 0.9, delta, 6.0)
+	_set_loop("awning", (0.75 if sheltered else 0.0) * inten * away, delta)
+	# A rotor or a train drives water onto the canopy under any roof.
+	patter = maxf(patter, 1.25 * pl.wash_on_umbrella * pl.umbrella.open)
+	if other:
+		patter = maxf(patter, 1.25 * other.wash_on_umbrella * other.umbrella.open)
+	_set_loop("umbrella", patter * 0.9 * away, delta, 6.0)
 	# A gutter stream drumming on the canopy: fast attack, quick release as he walks out of it.
 	_set_loop("gutter_umb", drum * 1.3, delta, 9.0)
 	_set_loop("wind", wind * 1.2, delta)
-	_set_loop("traffic", 0.25, delta)
+	_set_loop("traffic", 0.25 * away, delta)
 	var defeated := pl.state == Player.State.DEFEATED
-	_set_loop("music", 0.0 if defeated else 0.55, delta, 0.6)
+	_set_loop("music", 0.0 if defeated else 0.55 * lerpf(1.0, 0.5 if Game.narrating() else 0.8, _card), delta, 0.6)
 	if _music_filter:
 		wet /= Tun.f("wet_max")
-		_music_filter.cutoff_hz = lerpf(18000.0, 900.0, clampf(wet * 1.1, 0.0, 1.0))
+		_music_filter.cutoff_hz = 9000.0 * pow(420.0 / 9000.0, clampf(wet, 0.0, 1.0))
 	_umbrella_sound(pl, 0)
 
 

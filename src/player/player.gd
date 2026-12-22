@@ -9,7 +9,6 @@ extends WetBody
 
 signal defeated
 signal arrived
-signal splashed(amount: float)
 signal puddle_stepped(pos: Vector3, running: bool)
 signal footstep(running: bool)
 
@@ -40,6 +39,7 @@ var drying := 0.0                  # current dry rate (for FX)
 var dry_spell := 0.0               # wetness lost since he last started drying off (0 out of a warm spot)
 var _dry_from := 0.0               # his wettest in this spell
 var sheltered := false             # head is under fixed cover (awning/balcony)
+var wash_on_umbrella := 0.0         # 0..1 how much of a train's sheet or a rotor's wash it is catching
 var gutter_on_umbrella := 0.0      # 0..1 how much of a gutter stream the umbrella is catching
 var stats := {"exposure_time": 0.0, "splashes": 0, "puddles": 0, "wet_rain": 0.0, "wet_gutter": 0.0, "wet_splash": 0.0, "wet_wash": 0.0, "wet_rotor": 0.0, "wet_shower": 0.0, "wet_hit": 0.0, "dried": 0.0,
 	"exhaustions": 0}
@@ -364,6 +364,7 @@ func _physics_process(delta: float) -> void:
 	gutter_hit = _gutter_exposure()
 	gain += gutter_hit * Tun.f("wet_gutter_rate")
 	stats["wet_gutter"] += gutter_hit * Tun.f("wet_gutter_rate") * delta
+	wash_on_umbrella = 0.0
 	var wash_hit := _wash_exposure(delta)
 	gain += wash_hit * Tun.f("wet_wash_rate")
 	stats["wet_wash"] += wash_hit * Tun.f("wet_wash_rate") * delta
@@ -639,6 +640,7 @@ func _wash_exposure(delta := 0.0) -> float:
 			hit += s[1] * umbrella_leak()
 		else:
 			hit += s[1]
+	wash_on_umbrella = maxf(wash_on_umbrella, caught / total)
 	gun.collect(Tun.f("gun_refill_wash") * delta * caught / total)
 	return hit / total
 
@@ -663,6 +665,7 @@ func _rotor_exposure(delta := 0.0) -> float:
 			hit += s[1] * k * umbrella_leak()
 		else:
 			hit += s[1] * k
+	wash_on_umbrella = maxf(wash_on_umbrella, caught / total)
 	gun.collect(Tun.f("gun_refill_rotor") * delta * caught / total)
 	return hit / total
 
@@ -761,7 +764,6 @@ func _check_puddles() -> void:
 func splash_done(total: float) -> void:
 	if total > 0.0:
 		stats["splashes"] += 1
-		splashed.emit(total)
 
 
 func _footsteps(delta: float) -> void:

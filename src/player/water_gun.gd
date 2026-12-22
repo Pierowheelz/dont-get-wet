@@ -171,7 +171,6 @@ func fire() -> DropletBurst:
 ## going, less with Sturdy Frame, and leaves a gap for a quick second shot.
 func _shove(p: Player, amount: float, side: float) -> void:
 	p.jet_shove(Game.jet_shove_mult(p.tier(&"sturdy")) * amount, side * p.facing * Tun.f("duel_shot_shove"))
-	_sound("puddle_splash", -3.0, 1.3)
 
 
 ## Launch velocity of the centre droplet: SPEED along the street toward `side`, on the low arc that

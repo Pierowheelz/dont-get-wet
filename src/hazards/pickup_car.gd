@@ -180,7 +180,7 @@ func _walk_route(delta: float) -> void:
 func _get_in() -> void:
 	man.queue_free()
 	man = null
-	_sound("door_open", -6.0, 0.55)
+	_sound("car_door", -6.0, 0.55)
 	phase = P.STARTING
 	_pt = 0.0
 

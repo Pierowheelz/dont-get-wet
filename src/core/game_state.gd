@@ -52,6 +52,9 @@ var _narrator := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(&"Master"), 0.8)
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.0
+	AudioServer.add_bus_effect(0, limiter, 0)
 	add_child(_narrator)
 	add_child(achievements)
 	_load_index()
@@ -726,6 +729,10 @@ func narrate(id: String, card: String) -> float:
 		_narrator.volume_linear = settings["sfx"]
 		_narrator.play()
 	return clip.get_length()
+
+
+func narrating() -> bool:
+	return _narrator.playing
 
 
 func hide_loading() -> void:

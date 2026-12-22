@@ -223,7 +223,59 @@ def level():
                    t60=2.8)
 
 
+# --------------------------------------------------------------------------- tail
+
+def ride(sc, v):
+    n = nsamp(0.9)
+    t = tax(n)
+    # The stick never lands on the same spot twice: each hit has its own balance of partials.
+    x = sum(sc.r.uniform(0.35, 1.0) * np.sin(2 * np.pi * f * sc.r.uniform(0.997, 1.003) * t + p) * np.exp(-t / (d * sc.r.uniform(0.75, 1.2)))
+            for f, p, d in ((3170, 0.3, 0.30), (4310, 1.1, 0.24), (5230, 2.0, 0.20), (6890, 0.7, 0.14), (8120, 2.6, 0.10)))
+    return x / np.abs(x).max() * v
+
+
+def tail():
+    """The later streets: C minor again, faster, over a walking ostinato. The harmony barely moves: one
+    inner voice climbs G, Ab, A, Ab over the held chord while the bass circles underneath."""
+    sc = Score(92, 32, 1961)
+    inner = ("G3", "Ab3", "A3", "Ab3")
+    for bar in range(32):
+        turn = 16 <= bar < 24
+        if turn:
+            root, fifth, up, voi = [("F1", "C2", "Eb2", "Ab3 C4 Eb4 G4"), ("F1", "C2", "D2", "Ab3 C4 D4 G4"),
+                                    ("Ab1", "Eb2", "Gb2", "Gb3 C4 Eb4 Bb4"), ("G1", "D2", "F2", "F3 B3 Eb4 Ab4")][(bar - 16) // 2]
+        else:
+            root, fifth, up = "C2", "G1", "Bb1"
+            voi = f"{inner[bar % 4]} C4 Eb4 D5" if bar >= 8 else f"{inner[bar % 4]} C4 Eb4"
+        for beat, name, d, v in ((0, root, 1.4, 0.85), (1 + SWING, root, 0.4, 0.5), (2, fifth, 1, 0.7), (3, up, 0.9, 0.62)):
+            bassnote(sc, bar, beat, name, d, v)
+        for beat, v in ((0, 0.12), (1, 0.16), (1 + SWING, 0.07), (2, 0.12), (3, 0.16), (3 + SWING, 0.07)):
+            sc.add("ride", bar, beat, ride(sc, sc.vel(v, 0.02)), 1.0, 0.35, jitter=0.006)
+        for beat in (1, 3):
+            sc.add("drums", bar, beat, brush_tap(sc.vel(0.2, 0.03), sc.r), 1.0, 0.15)
+        if bar % 2 == 0:
+            comp(sc, bar, SWING, S(voi), 0.45, 0.4)
+            comp(sc, bar, 2 + SWING, S(voi), 1.6, 0.32)
+        else:
+            comp(sc, bar, 1 + SWING, S(voi), 0.4, 0.34)
+        if turn and bar % 2 == 0:
+            sc.add("pad", bar, 0, pad(S(voi), 2 * 4 * sc.spb, 0.5, sc.r, attack=1.2, rel=1.5), 1.0, 0.0)
+    melody(sc, [
+        (8, SWING, "G5", 0.6), (8, 1 + SWING, "Eb5", 0.6), (8, 3, "D5", 3),
+        (10, SWING, "G5", 0.6), (10, 1 + SWING, "F#5", 0.6), (10, 3, "Eb5", 3),
+        (12, SWING, "C5", 0.6), (12, 1 + SWING, "D5", 0.6), (12, 3, "Eb5", 1), (13, SWING, "G5", 3),
+        (14, 2, "F#5", 1), (14, 3, "F5", 1), (15, 0, "Eb5", 1), (15, 1, "D5", 2),
+        (16, 0, "C5", 3), (17, 2, "Eb5", 2), (18, 0, "D5", 3), (20, 0, "Eb5", 2), (20, 2, "Gb5", 2),
+        (21, 0, "F5", 3), (22, 0, "D5", 2), (22, 2, "B4", 2), (23, 0, "Ab5", 3),
+        (24, SWING, "G5", 0.6), (24, 1 + SWING, "Eb5", 0.6), (24, 3, "D5", 3),
+        (28, 2, "C5", 1), (28, 3, "D5", 1), (29, 0, "Eb5", 1), (29, 1, "F#5", 1), (29, 2, "G5", 4),
+    ], inst="vibes", v=0.46, p=-0.2)
+    return mixdown(sc, gains=dict(rhodes=0.72, bass=0.8, drums=0.6, ride=0.34, melody=0.5, pad=0.2),
+                   sends=dict(rhodes=0.3, bass=0.06, drums=0.25, ride=0.25, melody=0.5, pad=0.6), t60=2.2)
+
+
 TRACKS = {
+    "music_tail_loop": tail,
     "music_menu_loop": menu,
     "music_level_loop": level,
 }

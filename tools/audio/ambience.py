@@ -388,7 +388,42 @@ GUST_SPEC = [(30, -12), (40, -7), (80, -2), (160, 0), (315, -1), (630, -3), (125
              (2500, -10), (5000, -15), (10000, -24), (20000, -40)]
 
 
+# --------------------------------------------------------------------------- warm spots
+
+def fire_barrel(seed, dur):
+    """A fire in an oil drum: a low flutter of flame, crackles in irregular clusters, the odd pop
+    ringing the steel. Mono: the game places it at the barrel."""
+    r = rng(seed)
+    n = nsamp(dur)
+    flame = cnoise(n, r, lambda f: brown(f) * mag_bp(f, 45, 420, 2)) * undb(7 * smooth_rand(n, r, 5.0) / 2)
+    breath = cnoise(n, r, lambda f: pink(f) * mag_bp(f, 350, 2200, 2)) * undb(6 * smooth_rand(n, r, 2.0) / 2)
+    busy = np.clip(0.35 + 0.65 * smooth_rand(n, r, 0.9), 0.05, 1)
+    snaps = [k_tick(r, logu(r, 1400, 6500), 1.4, r.uniform(0.0004, 0.0022)) for _ in range(20)]
+    crackle = drop_field(n, r, 26, snaps, 0.95, env=busy)
+    pops = drop_field(n, r, 0.8, [k_membrane(r, logu(r, 190, 420), 0.03, click=1.0, click_fc=2600) for _ in range(5)], 0.4)
+    out = unit(flame) + undb(-9) * unit(breath) + undb(-3) * unit(crackle) + undb(-9) * unit(pops)
+    ir = make_ir(r, t60=0.4, pre_ms=3, channels=1, hf_ratio=0.5, density_ms=4, early=8)[0]
+    return out + 0.12 * cconv(out, ir)
+
+
+def warm_vent(seed, dur):
+    """Warm air out of a grating: a fan turning somewhere below, soft broad air, a loose slat ticking."""
+    r = rng(seed)
+    n = nsamp(dur)
+    t = tax(n)
+    fan = sum(a * np.sin(2 * np.pi * periodic_freq(f, n) * t + r.uniform(0, 6.28)) for f, a in
+              ((58, 1.0), (116, 0.6), (174, 0.3), (232, 0.22), (348, 0.1)))
+    fan *= 1 + 0.18 * np.cos(2 * np.pi * periodic_freq(4.8, n) * t)
+    air = cnoise(n, r, lambda f: pink(f) * mag_bp(f, 140, 1500, 2)) * undb(2.5 * smooth_rand(n, r, 1.2) / 2)
+    turns = int(round(dur * 4.8))
+    pos = (np.arange(turns) * n / turns + r.normal(0, 0.004 * SR, turns)).astype(int) % n
+    slat = cplace(n, k_membrane(r, 900, 0.008, click=0.6, click_fc=3200), pos, r.uniform(0.2, 1.0, turns))
+    return unit(air) + undb(-7) * unit(fan) + undb(-17) * unit(slat)
+
+
 LOOPS = {
+    "fire_barrel_loop": (lambda: fire_barrel(921, 14.0)),
+    "warm_vent_loop": (lambda: warm_vent(931, 10.0)),
     "rain_light_loop": (lambda: rain(101, 40.0, heavy=False)),
     "rain_heavy_loop": (lambda: rain(202, 40.0, heavy=True)),
     "rain_on_umbrella_loop": (lambda: rain_on_umbrella(303, 30.0)),

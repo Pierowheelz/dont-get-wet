@@ -23,9 +23,11 @@ AUDIO = os.path.normpath(os.path.join(HERE, "..", "..", "assets", "audio"))
 REQUIRED = (["rain_light_loop", "rain_heavy_loop", "rain_on_umbrella_loop", "rain_on_awning_loop",
              "gutter_loop", "wind_loop", "traffic_distant_loop"]
             + [f"footstep_wet_{i}" for i in range(1, 5)] + [f"footstep_run_{i}" for i in range(1, 5)]
+            + [f"squelch_{i}" for i in range(1, 5)]
             + ["puddle_splash", "car_pass", "car_splash", "umbrella_open", "umbrella_close",
                "umbrella_drop", "ui_move", "ui_confirm", "ui_back", "ui_denied", "fail_sting",
-               "win_sting", "token", "door_open", "car_hit", "music_menu_loop", "music_level_loop"])
+               "win_sting", "token", "door_open", "car_hit", "car_door", "coin", "stamp", "music_menu_loop",
+               "music_level_loop", "music_tail_loop"])
 
 
 def seam(x):

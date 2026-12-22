@@ -34,8 +34,11 @@ def logu(r, a, b, size=None):
 
 
 def droplets(r, n, start, count, spread, amp=1.0, f_lo=1500, f_hi=4500, tick=(2000, 7000),
-             maxt=None):
-    """Water droplets scattering/landing after a splash: ticks + little bubbles."""
+             maxt=None, soft=False):
+    """Water droplets scattering/landing after a splash: ticks + little bubbles. `soft`: fewer, lower
+    bubbles that hold their pitch, because a rising one chirps like a bird."""
+    chance, low, gain, tau, chirp = (0.3, 0.55, 0.35, (0.002, 0.006), (0.0, 0.12)) if soft else (
+        0.45, 1.0, 0.6, (0.003, 0.012), (0.1, 0.5))
     out = np.zeros(n)
     times = start + r.exponential(spread, count)
     if maxt is not None:
@@ -46,14 +49,24 @@ def droplets(r, n, start, count, spread, amp=1.0, f_lo=1500, f_hi=4500, tick=(20
             continue
         a = amp * np.exp(-(tm - start) / (spread * 2.5)) * np.exp(0.5 * r.standard_normal())
         k = k_tick(r, logu(r, *tick), 1.6, r.uniform(0.0003, 0.0015))
-        if r.random() < 0.45:
-            b = k_bubble(logu(r, f_lo, f_hi), r.uniform(0.003, 0.012), r.uniform(0.1, 0.5))
+        if r.random() < chance:
+            b = k_bubble(low * logu(r, f_lo, f_hi), r.uniform(*tau), r.uniform(*chirp))
             kk = np.zeros(max(len(k), len(b)))
             kk[: len(k)] += k
-            kk[: len(b)] += 0.6 * b
+            kk[: len(b)] += gain * b
             k = kk
         add_at(out, k * a * r.choice([-1, 1]), p, circular=False)
     return out
+
+
+def _put(x, sig, gain, at=0.0):
+    add_at(x, gain * sig, nsamp(at), circular=False)
+
+
+def _gurgle(r, m, rate, depth=0.6):
+    """Slow random amplitude: water never arrives as a smooth hiss."""
+    g = lp(r.standard_normal(m), rate, 2)
+    return np.exp(depth * g / (g.std() + 1e-9))
 
 
 # --------------------------------------------------------------------------- footsteps
@@ -94,6 +107,21 @@ def footstep(seed, run=False):
 
     x = lreverb_mono(x, street_ir_mono(0.4), 0.10)[: nsamp(0.48)]
     return fade(x, 0.0, 0.08)
+
+
+def squelch(seed):
+    """A waterlogged shoe: water pressed out, then the suck of the sole lifting."""
+    r = rng(seed)
+    x = np.zeros(nsamp(0.5))
+    m = nsamp(0.14)
+    t = tax(m)
+    press = tv_lowpass(hp(r.standard_normal(m), 250, 2), 2200 - 1500 * t / t[-1]) * np.sin(np.pi * t / t[-1]) ** 1.2 * _gurgle(r, m, 60, 0.9)
+    _put(x, pk(press), 0.8)
+    for _ in range(7):
+        _put(x, k_bubble(logu(r, 260, 900), r.uniform(0.008, 0.022), r.uniform(0.5, 1.6)), r.uniform(0.15, 0.45), r.uniform(0.02, 0.13))
+    for _ in range(4):
+        _put(x, k_bubble(logu(r, 500, 1300), r.uniform(0.006, 0.012), r.uniform(1.0, 2.2)), r.uniform(0.15, 0.35), r.uniform(0.2, 0.27))
+    return x
 
 
 # --------------------------------------------------------------------------- splashes & cars
@@ -152,6 +180,7 @@ def car_pass(seed=1301):
 
 
 def car_splash(seed=1401):
+    """The tyre meets the water 0.1 s in: the game plays this as the wheel hits the puddle."""
     r = rng(seed)
     dur = 3.2
     n = nsamp(dur)
@@ -169,7 +198,9 @@ def car_splash(seed=1401):
     add_at(x, 0.4 * pk(slosh), nsamp(ts + 0.05), circular=False)
     x += droplets(r, n, ts + 0.15, 260, 0.35, 0.3, 800, 3500)
     x *= np.minimum(1, (dur - tax(n)) / 0.5).clip(0)
-    return lreverb_mono(x, street_ir_mono(0.9), 0.14)
+    x = lreverb_mono(x, street_ir_mono(0.9), 0.14)[nsamp(ts - 0.1):]
+    x[: nsamp(0.03)] *= np.linspace(0, 1, nsamp(0.03))
+    return x
 
 
 # --------------------------------------------------------------------------- umbrella
@@ -340,6 +371,25 @@ def token():
     return _seq(ev, 1.6, 0.25, 1.8)
 
 
+def coin(seed=3701):
+    """One token of several: the shop bell's first strike only, gone before the next one lands."""
+    n = nsamp(0.34)
+    x = bell_partials(mtof(n2m("D7")), (1, 2.756, 5.404), (0.075, 0.04, 0.02), (1, 0.4, 0.18), n)
+    return x + 0.35 * bell_partials(mtof(n2m("G6")), (1, 2.756), (0.06, 0.03), (1, 0.3), n)
+
+
+def stamp(seed=3711):
+    """The grade coming down: rubber on paper on a wooden desk."""
+    r = rng(seed)
+    x = np.zeros(nsamp(0.4))
+    m = nsamp(0.2)
+    imp = lp(r.standard_normal(m), 1400, 2) * env_ad(m, 0.0006, 0.004)
+    desk = sum(a * pk(resonator(imp, f, tau)) for f, tau, a in ((96, 0.035, 1.0), (173, 0.028, 0.8), (330, 0.016, 0.4)))
+    _put(x, pk(desk), 1.0)
+    _put(x, pk(bp(r.standard_normal(m), 900, 4200, 2) * env_ad(m, 0.0008, 0.012)), 0.4)
+    return lreverb_mono(x, street_ir_mono(0.4), 0.05)
+
+
 # --------------------------------------------------------------------------- stings
 
 def fail_sting():
@@ -377,7 +427,7 @@ def win_sting():
 
 # --------------------------------------------------------------------------- door
 
-def door_open(seed=2101):
+def door_open(seed=2101, bell=True):
     r = rng(seed)
     n = nsamp(2.8)
     x = np.zeros(n)
@@ -400,6 +450,8 @@ def door_open(seed=2101):
     # air & rain sound shifting as the door swings
     whoosh = lp(r.standard_normal(nsamp(1.2)), 600, 2) * np.sin(np.pi * tax(nsamp(1.2)) / 1.2)
     add_at(x, 0.12 * pk(whoosh), nsamp(0.1), circular=False)
+    if not bell:
+        return lreverb_mono(x, street_ir_mono(0.8), 0.15)
     # shop bell on a spring, clapper bouncing
     f0 = 1720
     for i, (tm, a) in enumerate(((0.32, 1.0), (0.43, 0.6), (0.52, 0.45), (0.66, 0.3), (0.8, 0.18),
@@ -437,7 +489,7 @@ def phone_ring(seed=2201):
 
 # --------------------------------------------------------------------------- monorail
 
-def train_pass(seed=2301, dur=6.0, tc=2.4):
+def _train_body(seed=2301, dur=6.0, tc=2.4):
     """A monorail crossing the viaduct overhead, nose passing at `tc`: the deck's low rumble
     builds for two seconds, the motors whine past with a Doppler drop, rubber tyres roar on the
     concrete beam, the bogies thump over the beam joints, and the sheet of water shaken off the
@@ -473,9 +525,34 @@ def train_pass(seed=2301, dur=6.0, tc=2.4):
     sheet = bp(r.standard_normal(m), 300, 7000, 2) * env_ad(m, 0.05, 0.45)
     sheet *= np.exp(0.5 * lp(r.standard_normal(m), 40, 2) / 0.08)
     add_at(out, 0.7 * pk(sheet), nsamp(tc + 0.05), circular=False)
-    out += droplets(r, n, tc + 0.3, 220, 0.4, 0.25, 900, 3800)
+    out += droplets(r, n, tc + 0.3, 220, 0.4, 0.25, 900, 3800, soft=True)
     out *= np.minimum(1, (dur - t) / 0.6).clip(0)
     return lreverb_mono(out, street_ir_mono(0.9), 0.2)
+
+
+def train_pass(seed=2301, dur=6.0, tc=2.4):
+    """The pass with an approach you can act on: wheel pairs knocking over the joints and the
+    rail singing ahead of the train, both up in the band a small speaker plays, from two seconds out.
+    The nose still passes at `tc`."""
+    r = rng(seed + 1)
+    old = pk(_train_body(seed, dur, tc))
+    low = lp(old, 95, 2)
+    x = old - 0.35 * low                              # 3-4 dB off the rumble: headroom for the rest
+    n = len(x)
+    t = tax(n)
+    lead = np.clip((t - 0.15) / (tc - 0.15), 0, 1)
+    sing = sum(a * pk(resonator(r.standard_normal(n), f, 0.03)) for f, a in ((410, 1.0), (820, 0.7), (1310, 0.45)))
+    x += 0.16 * pk(sing) * (0.25 + 0.75 * lead) * np.minimum(1, t / 0.35) * np.where(t > tc, np.exp(-(t - tc) / 0.5), 1)
+    m = nsamp(0.1)
+    for k, tm in enumerate((0.42, 0.97, 1.47, 1.92, 2.3)):
+        for dt in (0.0, 0.12):
+            imp = bp(r.standard_normal(m), 250, 3200, 2) * env_ad(m, 0.0006, 0.007)
+            imp += 0.7 * np.roll(imp, nsamp(r.uniform(0.012, 0.022)))
+            knock = pk(imp) + sum(a * pk(resonator(imp, f * r.uniform(0.94, 1.06), 0.03)) for f, a in ((290, 0.7), (437, 0.4), (1013, 0.35), (1790, 0.3)))
+            _put(x, pk(knock), 0.09 + 0.045 * k, tm + dt + r.uniform(-0.012, 0.012))
+    roll = bp(r.standard_normal(n), 240, 1500, 2) * _gurgle(r, n, 34, 0.7)
+    x += 0.16 * pk(roll) * lead ** 1.6 * np.where(t > tc, np.exp(-(t - tc) / 0.8), 1)
+    return x
 
 
 SFX = {
@@ -497,6 +574,10 @@ SFX = {
     "glance_sting": glance_sting,
     "token": token,
     "door_open": door_open,
+    "car_door": (lambda: door_open(bell=False)),   # the game plays it slowed down
+    "coin": coin,
+    "stamp": stamp,
+    **{f"squelch_{i + 1}": (lambda i=i: squelch(3460 + i)) for i in range(4)},
     "phone_ring": phone_ring,
     "train_pass": train_pass,
 }

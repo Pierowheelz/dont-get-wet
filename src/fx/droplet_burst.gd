@@ -16,6 +16,8 @@ extends Node3D
 signal done(landed: int, stopped: int)
 signal blocked(body: WetBody, share: float)   # once per canopy that stopped any of it, `share` of the burst, as the last of them hits
 
+const HEARD := 8              # droplets on a body, or on its canopy, that make a sound
+
 const GRAVITY := 9.8
 const BODY_R := 0.2           # the walker as a capsule round his line, from his knees (no umbrella can
 const BODY_LOW := 0.55        # cover his shins, so droplets there don't count)...
@@ -226,6 +228,8 @@ func _meet(i: int, a: Vector3, b: Vector3, space: PhysicsDirectSpaceState3D, got
 			var r := _record(holder)
 			r["stopped"] += 1
 			r["stopped_t"] = _t
+			if r["stopped"] == HEARD:
+				_heard(holder, true)
 			if holder is Player and holder.gun.armed:
 				var water := _water_per_drop
 				if cause == &"shot":
@@ -243,6 +247,8 @@ func _meet(i: int, a: Vector3, b: Vector3, space: PhysicsDirectSpaceState3D, got
 		landed += 1
 		var r := _record(body)
 		r["landed"] += 1
+		if r["landed"] == HEARD:
+			_heard(body, false)
 		if not samples.has(body):
 			samples[body] = body.body_samples()
 		_wet_nearest(r["soak"], samples[body], pts_on(a, b, foot), body.across())
@@ -250,6 +256,14 @@ func _meet(i: int, a: Vector3, b: Vector3, space: PhysicsDirectSpaceState3D, got
 		_kill(i, b)
 		return true
 	return false
+
+
+func _heard(body: WetBody, on_canopy: bool) -> void:
+	var au: Node = level.get("audio")
+	if au:
+		var r: Dictionary = _hits[body]
+		var share := 1.0 if on_canopy else float(r["landed"]) / float(r["landed"] + r["stopped"])
+		au.water_hit(body, on_canopy, share, get_instance_id() if cause == &"shot" else 0)
 
 
 func _record(body: WetBody) -> Dictionary:

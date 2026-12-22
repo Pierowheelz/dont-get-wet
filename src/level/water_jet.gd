@@ -177,7 +177,6 @@ func _on_landed(landed: int, stopped: int, p: Player) -> void:
 	if is_instance_valid(p):
 		var key := "jets_blocked" if blocked else "jets_hit"
 		p.stats[key] = int(p.stats.get(key, 0)) + 1
-		_sound("puddle_splash" if blocked else "car_splash", -3.0 if blocked else -1.0, 1.3 if blocked else 1.4)
 	phase = Phase.SPENT
 	_t = 0.0
 	resolved.emit(blocked)

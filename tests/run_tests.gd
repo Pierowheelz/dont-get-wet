@@ -1873,6 +1873,11 @@ func _test_rocket_row() -> void:
 	await _walker_at(cx - 5.5)
 	var was: float = p.stats["wet_splash"]
 	var drove := await _until(func() -> bool: return pk._splashed, 3.0)
+	var splashes: int = p.stats["splashes"]
+	var heard := await _until(func() -> bool: return level.audio._sfx_pool.any(func(s: AudioStreamPlayer) -> bool:
+		return s.playing and s.stream and s.stream.resource_path.ends_with("car_splash.ogg")), 1.4)
+	check(heard < 1.4 and p.stats["splashes"] == splashes,
+		"the splash is heard as it reaches him (%.2f s), before the last drop is spent" % heard)
 	await get_tree().create_timer(1.5).timeout
 	check(drove < 2.0 and p.stats["wet_splash"] - was > 5.0, "5.5 m short of the crossing it pulls out through the puddle at him (+%.1f wet)" % (p.stats["wet_splash"] - was))
 
