@@ -63,7 +63,7 @@ The voice-over plays offline and follows the Sound effects slider.
 - **Close it under cover** (awnings, balconies) — stamina only comes back while it's closed.
 - **Watch for gutters, wind and cars.** Keep the umbrella upright under overflowing gutters, tilt it
   into slanting rain, and tilt it forward when headlights come — cars splash! Puddles only splash
-  your shoes, so walk straight through. Don't run out in front of a car: it won't stop. If a car overtakes you, tilt back to catch its splash.
+  your shoes, so walk straight through. If a car overtakes you, tilt back to catch its splash.
 - **Trains overhead shed sheets of water.** Wait for one to pass under an awning, or keep the
   umbrella upright as it goes over.
 - **On later streets, the umbrella stores water.** Catch car splashes, train or helicopter wash,

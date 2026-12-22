@@ -19,7 +19,9 @@ const LIST := {
 	&"equipped": ["I am equipped", "Fully upgrade the umbrella."],
 	&"armed": ["I am armed", "Soak someone with the umbrella."],
 }
-const SECRET := [&"armed"]     # gives the story away: named only once unlocked (tick Hidden in Steamworks)
+## Named only once unlocked (tick Hidden in Steamworks): roadkill is for players to find, armed gives
+## the story away.
+const SECRET := [&"roadkill", &"armed"]
 const PATIENT_SHARE := 0.5     # of wet_max, dried off in one spell
 const PRO_STREETS := 5
 const EXHAUSTED_TIMES := 5

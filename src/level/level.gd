@@ -778,7 +778,7 @@ func _update_camera(delta: float) -> void:
 # --- flow -----------------------------------------------------------------------------------
 
 func _on_car_approaching() -> void:
-	teach_once("car", "Headlights! Don't run out. Tilt the umbrella forward to block the splash ({tilt_forward})", 4.5)
+	teach_once("car", "Headlights! Tilt the umbrella forward to block the splash ({tilt_forward})", 3.5)
 
 
 const WALK_OFF_S := 5.0
