@@ -1253,7 +1253,7 @@ func _tests() -> Array[Callable]:
 		_test_dynamic_resolution, _test_menu_width,
 		_test_credits_scroll, _test_slider_saves, _test_shop_fits, _test_small_screen_text, _test_tree_cover,
 		_test_country_build, _test_suburban_build, _run_tests, _test_storefronts, _test_deathmatch,
-		_test_lessons, _test_achievements_on_street, _test_achievement_streak, _test_achievements_on_steam
+		_test_lessons, _test_achievements_on_street, _test_achievement_streak, _test_achievement_feats, _test_achievements_on_steam
 	]
 
 
@@ -3968,11 +3968,11 @@ func _test_achievements_on_street() -> void:
 		await _drop_street(lv)
 		var was := a.unlocked.duplicate()
 		Game.load_game()
-		check(a.unlocked.size() == 3 and was.all(func(id: StringName) -> bool: return a.unlocked.has(id)),
+		check(a.unlocked.size() == was.size() and was.all(func(id: StringName) -> bool: return a.unlocked.has(id)),
 			"unlocked achievements reload from the save: %s" % [a.unlocked])
 		Game.reset_progress()
 		Game.load_game()
-		check(a.unlocked.size() == 3, "resetting progress keeps them"))
+		check(a.unlocked.size() == was.size(), "resetting progress keeps them"))
 
 
 func _test_achievement_streak() -> void:
@@ -3981,7 +3981,7 @@ func _test_achievement_streak() -> void:
 		var streets := Game.map_order().filter(func(id: String) -> bool: return not Game.is_soon(id))
 		var walk := func(id: String, wet: float, restarts := 0) -> void:
 			a.street_started()
-			a.street_finished(id, wet, restarts)
+			a.street_finished({"id": id, "wet": wet, "restarts": restarts, "grade": "B"}, {"umbrella_time": 1.0, "exhaustions": 0})
 		walk.call(streets[0], 0.6)
 		walk.call(streets[0], 99.4)
 		check(a.unlocked.is_empty(), "a street finished 1% wet isn't dry, nor one at 99% soaked")
@@ -4010,6 +4010,62 @@ func _test_achievement_streak() -> void:
 		Game.load_game()     # quit between streets
 		walk.call(streets[4], 30.0)
 		check(a.unlocked.has(&"pro"), "five in a row unlocks it, across a quit between streets"))
+
+
+## What each of the others takes, one short of it and then enough.
+func _test_achievement_feats() -> void:
+	await _with_fresh_achievements(func() -> void:
+		var a := Game.achievements
+		var finish := func(changes: Dictionary) -> Array:
+			a.restore(null)
+			var got := {"id": "main_street", "wet": 30.0, "restarts": 0, "grade": "A", "umbrella_time": 0.1, "exhaustions": 4}
+			got.merge(changes, true)
+			a.street_finished(got, got)
+			return a.unlocked
+		check(finish.call({"restarts": 7}).is_empty(), "an ordinary finish earns nothing: %s" % [a.unlocked])
+		check(finish.call({"grade": "S"}) == [&"early"], "an S grade is early")
+		check(finish.call({"umbrella_time": 0.0}) == [&"hands_free"], "never opening the umbrella is hands-free")
+		check(finish.call({"exhaustions": 5}) == [&"exhausted"], "running out of stamina 5 times is exhausted")
+		check(finish.call({"restarts": 8}) == [&"stubborn"], "8 checkpoint restarts are stubborn")
+
+		a.restore(null)
+		var run_was: Run = Game.run
+		Game.run = Run.new("left", run_was.current_node)
+		Game.run.tokens = 1000
+		for u: StringName in [&"sturdy", &"wide", &"light"]:
+			for tier in 3:
+				check(not a.unlocked.has(&"equipped"), "not yet fully equipped: %s" % [Game.run.upgrades])
+				Game.buy_upgrade(u)
+		check(a.unlocked == [&"equipped"], "every tier of the umbrella's three upgrades is equipped")
+		Game.run = run_was
+
+		a.restore(null)
+		var lv := await _street_with({})
+		level = lv
+		var p: Player = lv.player
+		_unhook_defeat(p)
+		check(p.stats["umbrella_time"] == 0.0, "a street starts with the umbrella never opened")
+		p.stamina = 0.01
+		p.open = 1.0
+		p.state = Player.State.WALK
+		Game.debug_tilt = 0.0
+		for i in 3:
+			p._physics_process(1.0 / 60.0)
+		Game.debug_tilt = NAN
+		check(p.stats["umbrella_time"] > 0.0 and p.exhausted and p.stats["exhaustions"] == 1,
+			"opening it counts, and so does running out of stamina, once: %s" % p.stats["exhaustions"])
+		p.gun.armed = true
+		await _place(162.6, 0.0)
+		await _fire()
+		var man := await _npc(p.gun.muzzle().x + 3.0)
+		man.soak(man.wet_max() * 0.4, &"splash")
+		await _fire()
+		await _seconds(1.0)
+		check(man.wettable() and not a.unlocked.has(&"armed"), "a shot that leaves him standing isn't armed (wet %.1f)" % man.wet)
+		await _fire()
+		await _seconds(1.0)
+		check(a.unlocked.has(&"armed"), "soaking a man with the shot is")
+		await _drop_street(lv))
 
 
 ## Stands in for the GodotSteam singleton.

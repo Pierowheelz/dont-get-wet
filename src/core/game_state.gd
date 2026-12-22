@@ -105,6 +105,7 @@ func _ready() -> void:
 	load_game()   # after args: the autopilot must never read or write the player's save
 	if not autopilot:
 		achievements.connect_steam()
+		achievements.check_upgrades()   # bought before there was an achievement for it
 	apply_small_screen(args)
 	# Exported builds follow the setting; editor runs (screenshots, bots) stay windowed.
 	if OS.has_feature("template"):
@@ -375,6 +376,7 @@ func buy_upgrade(u: StringName) -> bool:
 	run.upgrades[u] = upgrade_level(u) + 1
 	tokens_changed.emit(run.tokens)
 	save_game()
+	achievements.check_upgrades()
 	return true
 
 
@@ -444,7 +446,6 @@ func finish_level(id: String, wetness: float, time: float, par: float) -> Dictio
 		run.completed.append(id)
 	if id == map_pick:
 		run.current_node = id
-	achievements.street_finished(id, wet_pct, checkpoint_restarts)
 	checkpoint = {}
 	last_result = {"id": id, "score": score, "wet": wet_pct, "time": time, "par": par,
 		"grade": grade_for(score), "tokens": earned, "best": is_best, "prev_score": prev_score,

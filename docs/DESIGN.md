@@ -203,7 +203,9 @@ a barn, a lychgate, a pub) is built and kept for the last street, The County Roa
   keeps them, bots and deathmatches never earn them. The game announces and lists them itself until
   Steam takes over: a build with the GodotSteam extension (4.14 or later), Steam running, and every id
   in the table published in Steamworks. Then unlocks go to Steam, earlier ones are sent across, and
-  the in-game toast and Achievements page are off. The table's keys are the Steamworks API names.
+  the in-game toast and Achievements page are off. The table's keys are the Steamworks API names. One
+  that would give the story away is listed as "Secret" until it is unlocked (`SECRET`); tick Hidden for
+  it in Steamworks.
 - No monetisation. Save file: `user://save.json` (version 2: settings, achievements, the active run, and a list of
   runs). A version 1 save (one run at the top level) loads as the run for the side it was played on.
 

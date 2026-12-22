@@ -847,6 +847,7 @@ func _on_arrived() -> void:
 	if not is_inside_tree():
 		return
 	var result := Game.finish_level(level_id, wet, t, par_time)
+	Game.achievements.street_finished(result, player.stats)
 	if Game.autopilot and Game._shots.is_empty():
 		print("AUTOPILOT_RESULT ", JSON.stringify(result), " stats=", JSON.stringify(player.stats))
 		get_tree().quit()

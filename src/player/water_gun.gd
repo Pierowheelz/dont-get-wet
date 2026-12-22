@@ -149,6 +149,10 @@ func fire() -> DropletBurst:
 	var burst := DropletBurst.spawn(player.level, starts, vels, Tun.f("gun_hit") * Game.gun_pressure_mult(),
 		{"full": HIT_FULL, "per_point": HIT_PER_POINT, "cause": &"shot", "shooter": player, "reach": reach,
 		"reach_jitter": REACH_JITTER, "size": 0.06, "trail": 4, "color": Color(0.75, 0.86, 1.0, 0.6)})
+	burst.done.connect(func(_landed: int, _stopped: int) -> void:
+		for body: WetBody in WetBody.of_level(player.level):
+			if body is NpcBody and body.wet >= body.wet_max() and burst.given_to(body) > 0.0:
+				Game.achievements.unlock(&"armed"))
 	_sound("car_splash", -6.0, 2.6)
 	_sound("puddle_splash", -2.0, 1.9)
 	fired.emit(burst)

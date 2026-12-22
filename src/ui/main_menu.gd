@@ -547,22 +547,31 @@ func _achievements() -> void:
 	_clear("achievements")
 	var got := Game.achievements.unlocked
 	_page.add_child(UIStyle.label("ACHIEVEMENTS   /   %d OF %d" % [got.size(), Achievements.LIST.size()], &"HeaderSmall", 0, UIStyle.AMBER))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 40)
+	grid.add_theme_constant_override("v_separation", 14)
+	_page.add_child(grid)
 	for id: StringName in Achievements.LIST:
 		var earned := got.has(id)
-		var how: String = Achievements.LIST[id][1]
+		var secret := Achievements.SECRET.has(id) and not earned
+		var title: String = "Secret" if secret else Achievements.LIST[id][0]
+		var how: String = "You'll know when you get there." if secret else Achievements.LIST[id][1]
 		if id == &"pro" and not earned and not Game.achievements.clean.is_empty():
 			how += " %d so far." % Game.achievements.clean.size()
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 22)
-		_page.add_child(row)
+		grid.add_child(row)
 		row.add_child(UIStyle.medal(72.0, earned))
 		var text := VBoxContainer.new()
 		text.alignment = BoxContainer.ALIGNMENT_CENTER
 		text.add_theme_constant_override("separation", -4)
 		row.add_child(text)
-		text.add_child(UIStyle.label(String(Achievements.LIST[id][0]).to_upper(), &"HeaderSmall", 36, UIStyle.CREAM if earned else UIStyle.MUTED))
+		text.add_child(UIStyle.label(title.to_upper(), &"HeaderSmall", 36, UIStyle.CREAM if earned else UIStyle.MUTED))
 		text.add_child(UIStyle.label(how, &"MutedLabel", 22))
-	_btn("Back", _main_buttons, &"", &"ui_back").grab_focus.call_deferred()
+	var back := _btn("Back", _main_buttons, &"", &"ui_back")
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.grab_focus.call_deferred()
 	_animate_page()
 
 

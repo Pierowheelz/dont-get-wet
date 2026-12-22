@@ -12,9 +12,18 @@ const LIST := {
 	&"dry": ["I am dry", "Reach shelter 0% wet."],
 	&"roadkill": ["I am roadkill", "Get hit by a car."],
 	&"pro": ["I am pro", "Finish 5 different streets in a row without a restart."],
+	&"early": ["I am early", "Get an S grade."],
+	&"hands_free": ["I am hands-free", "Finish a street without opening the umbrella."],
+	&"exhausted": ["I am exhausted", "Run out of stamina 5 times on one street and still finish it."],
+	&"stubborn": ["I am stubborn", "Finish a street after 8 checkpoint restarts."],
+	&"equipped": ["I am equipped", "Fully upgrade the umbrella."],
+	&"armed": ["I am armed", "Soak someone with the umbrella."],
 }
+const SECRET := [&"armed"]     # gives the story away: named only once unlocked (tick Hidden in Steamworks)
 const PATIENT_SHARE := 0.5     # of wet_max, dried off in one spell
 const PRO_STREETS := 5
+const EXHAUSTED_TIMES := 5
+const STUBBORN_RESTARTS := 8
 
 var steam: Object              # the GodotSteam singleton, once it is the one showing achievements
 var unlocked: Array[StringName] = []
@@ -52,20 +61,38 @@ func street_started() -> void:
 		Game.save_game()
 
 
-func street_finished(id: String, wet_pct: float, checkpoint_restarts: int) -> void:
+## `result` is Game.finish_level's, `stats` the walker's (Player.stats).
+func street_finished(result: Dictionary, stats: Dictionary) -> void:
 	if Game.autopilot:
 		return
 	clean = _carried
 	_carried = []
-	if checkpoint_restarts > 0:
+	if result["restarts"] > 0:
 		clean = []
-	elif not clean.has(id):
-		clean.append(id)
+	elif not clean.has(result["id"]):
+		clean.append(result["id"])
+	Game.save_game()
 	if clean.size() >= PRO_STREETS:
 		unlock(&"pro")
-	match roundi(wet_pct):   # as the score card shows it: a true 100 ends the walk, 99.5 gets him in
+	if result["grade"] == "S":
+		unlock(&"early")
+	if stats["umbrella_time"] == 0.0:
+		unlock(&"hands_free")
+	if stats["exhaustions"] >= EXHAUSTED_TIMES:
+		unlock(&"exhausted")
+	if result["restarts"] >= STUBBORN_RESTARTS:
+		unlock(&"stubborn")
+	match roundi(result["wet"]):   # as the score card shows it: a true 100 ends the walk, 99.5 gets him in
 		0: unlock(&"dry")
 		100: unlock(&"got_wet")
+
+
+## The shot's own upgrades aren't the umbrella's, and aren't on sale from the start.
+func check_upgrades() -> void:
+	for u: StringName in Run.UPGRADES:
+		if not Run.GUN_UPGRADES.has(u) and Game.upgrade_cost(u) >= 0:
+			return
+	unlock(&"equipped")
 
 
 ## Hands achievements over to Steam if the GodotSteam extension is in the build, Steam is running and
