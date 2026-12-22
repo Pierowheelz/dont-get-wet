@@ -24,9 +24,9 @@ const LIST := {
 	&"slow_learner": ["I am a slow learner", "Get caught on Atomic Avenue 3 times in a row."],
 	&"armed": ["I am armed", "Soak someone with the umbrella."],
 }
-## Named only once unlocked (tick Hidden in Steamworks): roadkill is for players to find, the
-## others give the story away.
-const SECRET := [&"roadkill", &"slow_learner", &"armed"]
+## Named only once unlocked (tick Hidden in Steamworks): the first three are for players to stumble on,
+## the others give the story away.
+const SECRET := [&"roadkill", &"so_close", &"outside", &"slow_learner", &"armed"]
 const PATIENT_SHARE := 0.5     # of wet_max, dried off in one spell
 const PRO_STREETS := 5
 const EXHAUSTED_TIMES := 5
