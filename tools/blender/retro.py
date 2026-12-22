@@ -289,7 +289,7 @@ def r_shop_dark(mid, W, clad, neon_dead=True):
     reg(mid, "ground", W, bk.GH, "shop_dark", ["dark", "dead_neon", "graffiti"], sign_rect=sign)
 
 
-def r_shuttered(mid, W, clad, mat="roller_door", split=False, vending_side=False):
+def r_shuttered(mid, W, clad, tags, mat="roller_door", split=False, vending_side=False):
     B = Builder(mid)
     rng = B.rng
     x0, x1 = 0.33, W - 0.33
@@ -306,13 +306,11 @@ def r_shuttered(mid, W, clad, mat="roller_door", split=False, vending_side=False
     else:
         bk.roller_shutter(B, x0, x1, 2.62, mat, posters_n=0)
     B.rect_z(x0, x1, 2.62, 2.95, -0.21, "interior_dark")
-    # graffiti sprayed across the slats
-    n = max(1, int((x1 - x0) / 1.6))
-    for k in range(n):
-        gx = x0 + (k + 0.5) * (x1 - x0) / n
-        graffiti(B, gx + rng.uniform(-0.2, 0.2), rng.uniform(0.7, 1.7), -0.097, min(1.5, (x1 - x0) / n * 0.95), rng.randrange(8), rng.uniform(-0.08, 0.08))
+    # Pair a large piece with a smaller signature on each wide shutter.
+    for cell, x, y, width, angle in tags:
+        graffiti(B, x, y, -0.097, width, cell, angle)
     if vending_side:
-        vending(B, W - 0.8, 0.0, variant=rng.randrange(2))
+        vending(B, W - 0.8, 0.0)
     bk.export(B, mid)
     reg(mid, "ground", W, bk.GH, "shuttered", ["dark", "graffiti"], sign_rect=sign)
 
@@ -912,9 +910,13 @@ def build(buildings_module):
     r_shop_lit("retro_shop_lit_6b", 6.0, "arcade", "enamel_mint", "neon_orange", door="right")
     r_shop_dark("retro_shop_dark_4a", 4.0, "enamel_mint")
     r_shop_dark("retro_shop_dark_6a", 6.0, "enamel_cream")
-    r_shuttered("retro_shuttered_3a", 3.0, "enamel_black")
-    r_shuttered("retro_shuttered_5a", 5.0, "enamel_teal", mat="roller_door_blue", vending_side=True)
-    r_shuttered("retro_shuttered_8a", 8.0, "enamel_coral", split=True)
+    r_shuttered("retro_shuttered_3a", 3.0, "enamel_black",
+                tags=[(5, 1.5, 1.28, 2.05, 6)])  # NO SUN
+    r_shuttered("retro_shuttered_5a", 5.0, "enamel_teal", mat="roller_door_blue", vending_side=True,
+                tags=[(0, 1.83, 1.42, 2.72, 4), (6, 2.97, 0.66, 1.23, -7)])  # DRIP, RAINKING
+    r_shuttered("retro_shuttered_8a", 8.0, "enamel_coral", split=True,
+                tags=[(2, 1.94, 1.45, 2.92, 5), (1, 3.06, 0.68, 1.45, -4),  # SOAK, UMBRA
+                      (4, 6.08, 1.12, 2.85, -3), (3, 4.99, 1.94, 1.38, 9)])  # K-9, ZEPH
     r_wall("retro_wall_4a", 4.0, "enamel_black", vend=1)
     r_wall("retro_wall_6a", 6.0, "enamel_teal", vend=2, holo=True)
     r_doorway("retro_doorway_3a", 3.0, "enamel_cream", "neon_cyan")

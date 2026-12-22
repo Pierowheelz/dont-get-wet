@@ -71,6 +71,10 @@ signs), drawn procedurally by `tools/blender/gen_textures.py`. The sign/poster l
 rendered with system fonts (URW base35 Nimbus Sans/Nimbus Sans Narrow/C059/Z003, AGPL-with-font-
 exception / DejaVu as fallback); rasterised text from these fonts carries no licence obligation.
 
+The graffiti artwork was generated with OpenAI ImageGen for this game. The texture builder
+`tools/blender/gen_textures_retro.py` packs the eight tags from `tools/blender/art/graffiti.png`
+into the decal atlas.
+
 ## Fonts — `assets/fonts/`
 
 All fonts from **Google Fonts** (https://github.com/google/fonts), licence **SIL Open Font License 1.1**

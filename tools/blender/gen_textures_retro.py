@@ -4,7 +4,7 @@ gen_textures.py, or run directly). Deterministic; all original work.
 
 Outputs in assets/textures/generated/:
   interior_noodle / interior_arcade / interior_parts / interior_cafe / interior_lobby_retro
-  glass_block.png, graffiti.png (4x2 atlas, RGBA), vending_a.png / vending_b.png,
+  glass_block.png, graffiti.png (2 columns x 4 rows, RGBA), vending_a.png / vending_b.png,
   chainlink.png (RGBA, alpha-scissor), led_text.png (ticker text strip), hazard.png
 """
 import math
@@ -12,7 +12,7 @@ import os
 import random
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageChops
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_textures as gt  # noqa: E402
@@ -180,36 +180,23 @@ def glass_block():
 
 
 def graffiti():
-    rng = random.Random(206)
-    im = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    words = ["DRIP", "UMBRA", "SOAK", "ZEPH", "K-9", "NO SUN", "RAINKING", "WET4LIFE"]
-    cols = [(255, 60, 160), (60, 220, 255), (255, 210, 40), (120, 255, 90), (190, 90, 255), (255, 110, 40), (240, 240, 240), (255, 60, 60)]
-    for i, wtxt in enumerate(words):
-        cell = Image.new("RGBA", (512, 256), (0, 0, 0, 0))
-        d = ImageDraw.Draw(cell)
-        f = gt.font("sans", int(min(150, 760 / max(1, len(wtxt)))))
-        tw = d.textlength(wtxt, font=f)
-        x = max(10, (512 - tw) / 2)
-        y = 40
-        fill = cols[i]
-        outline = tuple(max(0, c // 4) for c in fill)
-        # overspray halo
-        halo = Image.new("RGBA", cell.size, (0, 0, 0, 0))
-        ImageDraw.Draw(halo).text((x, y), wtxt, font=f, fill=fill + (120,), stroke_width=16, stroke_fill=fill + (90,))
-        halo = halo.filter(ImageFilter.GaussianBlur(9))
-        cell.alpha_composite(halo)
-        d.text((x + 8, y + 8), wtxt, font=f, fill=(10, 10, 10, 220), stroke_width=10, stroke_fill=(10, 10, 10, 220))
-        d.text((x, y), wtxt, font=f, fill=fill + (255,), stroke_width=9, stroke_fill=outline + (255,))
-        # drips
-        for k in range(rng.randint(5, 10)):
-            dx = x + rng.uniform(10, tw - 10)
-            dy = y + rng.uniform(90, 150)
-            ln = rng.uniform(20, 80)
-            d.line([(dx, dy), (dx, dy + ln)], fill=fill + (230,), width=rng.randint(3, 6))
-            d.ellipse([dx - 4, dy + ln - 3, dx + 4, dy + ln + 5], fill=fill + (230,))
-        cell = cell.filter(ImageFilter.SMOOTH)
-        im.alpha_composite(cell, ((i % 2) * 512, (i // 2) * 256))
-    return im
+    """Pack the painted tags into the 2-column, 4-row UV layout used by retro.graffiti."""
+    # The source has uneven spacing. Keep the runs and overspray inside each decal.
+    regions = [
+        (12, 26, 630, 347),   (640, 30, 1245, 347),    # DRIP, UMBRA
+        (10, 347, 635, 640),  (645, 347, 1254, 635),   # SOAK, ZEPH
+        (4, 640, 617, 951),   (617, 635, 1254, 940),   # K-9, NO SUN
+        (18, 951, 617, 1254), (617, 950, 1254, 1254),  # RAINKING, WET4LIFE
+    ]
+    atlas = Image.new("RGBA", (1024, 1024))
+    with Image.open(os.path.join(os.path.dirname(__file__), "art", "graffiti.png")) as sheet:
+        for i, region in enumerate(regions):
+            tag = sheet.crop(region)
+            tag.thumbnail((496, 240), Image.Resampling.LANCZOS)
+            x = (i % 2) * 512 + (512 - tag.width) // 2
+            y = (i // 2) * 256 + (256 - tag.height) // 2
+            atlas.paste(tag, (x, y))
+    return atlas
 
 
 def vending(variant):

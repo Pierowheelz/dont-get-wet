@@ -129,7 +129,7 @@ MATS.update({
     "steel_dark":     dict(kind="pbr", tex="green_metal_rust", tile=1.2, tint=(0.22, 0.23, 0.26), rough=0.5, metal=0.7, desat=True, preview=(0.2, 0.2, 0.22)),
     "glass_block":    dict(kind="image", img="glass_block.png", tile=1.0, emit_energy=0.12, rough=0.15, preview=(0.6, 0.62, 0.6)),
     "glass_block_lit": dict(kind="image", img="glass_block.png", tile=1.0, emit_energy=0.9, emit_tint=(0.75, 0.95, 1.0), rough=0.15, preview=(0.8, 0.9, 0.95)),
-    "graffiti":       dict(kind="decal", img="graffiti.png", alpha=1.0, rough=0.6, preview=(0.8, 0.3, 0.6)),
+    "graffiti":       dict(kind="decal", img="graffiti.png", alpha=0.84, rough=0.6, preview=(0.8, 0.3, 0.6)),
     "vending_a":      dict(kind="image", img="vending_a.png", emit_energy=0.9, rough=0.2, preview=(0.8, 0.2, 0.2)),
     "vending_b":      dict(kind="image", img="vending_b.png", emit_energy=0.9, rough=0.2, preview=(0.2, 0.3, 0.8)),
     "chainlink":      dict(kind="decal", img="chainlink.png", scissor=True, double=True, tile=0.4, rough=0.5, metal=0.6, preview=(0.6, 0.6, 0.6)),

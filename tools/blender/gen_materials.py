@@ -228,6 +228,8 @@ def standard(name, d):
                 P.append(("emission_operator", "1"))
             P.append(("emission_energy_multiplier", "%.3f" % d["emit_energy"]))
             P.append(("albedo_color", col((0.6, 0.6, 0.6))))
+        elif kind == "decal" and d.get("alpha", 1.0) < 1.0:
+            P.append(("albedo_color", col(tint, d["alpha"])))
         if "tile" in d:
             s = 1.0 / d["tile"]
             P.append(("uv1_scale", "Vector3(%.4f, %.4f, %.4f)" % (s, s, s)))

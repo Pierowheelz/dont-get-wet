@@ -7,4 +7,5 @@ resource_name = "graffiti"
 albedo_texture = ExtResource("1_graffiti")
 roughness = 0.600
 transparency = 1
+albedo_color = Color(1.0000, 1.0000, 1.0000, 0.8400)
 texture_filter = 5
