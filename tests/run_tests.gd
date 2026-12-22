@@ -544,6 +544,13 @@ func _test_umbrella_shot() -> void:
 	r.completed = [Game.start_node, "canal_row", "mill_road", "kiln_street"]
 	check(not Game.upgrade_offered(&"barrel") and not Game.upgrade_offered(&"pressure") and Game.upgrade_offered(&"sturdy"),
 		"the shop holds back Long Barrel and Pressure until a level-5 street is walked")
+	var was_unlocked := Game.gun_unlocked
+	Game.gun_unlocked = false
+	Game.finish_level("kiln_street", 0.0, 10.0, 10.0)
+	check(not Game.gun_unlocked, "no deathmatch until a level-5 street is walked")
+	Game.finish_level("viaduct_road", 0.0, 10.0, 10.0)
+	check(Game.gun_unlocked, "... which unlocks it")
+	Game.gun_unlocked = was_unlocked
 	r.completed.append("viaduct_road")
 	check(Game.upgrade_offered(&"barrel") and Game.upgrade_offered(&"pressure"), "... and offers them once it is")
 	Game.run = run_was
@@ -2467,7 +2474,16 @@ func _run_tests() -> void:
 		Game.load_game()
 	var upg := func(r: Run) -> Array:
 		return Run.UPGRADES.map(func(k: StringName) -> int: return int(r.upgrades[k]))
+	Game.new_run("left")
+	Game.run.completed = [start, "canal_row", "mill_road", "kiln_street", "viaduct_road"]
+	reload.call()
+	check(Game.gun_unlocked, "a save whose left run has earned the gun opens the deathmatch")
+	Game.new_run("left")
+	reload.call()
+	check(Game.gun_unlocked, "and starting that run over keeps it open")
 	Game.reset_progress()
+	reload.call()
+	check(not Game.gun_unlocked, "resetting progress locks it again")
 	Game.new_run("")
 	Game.finish_level(start, 0.0, 10.0, 10.0)
 	Game.run.tokens = 20
@@ -3676,7 +3692,12 @@ func _test_deathmatch() -> void:
 	_test_duel_pads()
 	if is_instance_valid(level):
 		level.free()
+	Game.gun_unlocked = false
 	var menu := await _open_menu()
+	check(_menu_button(menu, "Local deathmatch") == null, "no deathmatch on the menu before the gun is unlocked")
+	menu.free()
+	Game.gun_unlocked = true
+	menu = await _open_menu()
 	await _press(menu, "Local deathmatch")
 	var join: Node = menu.find_children("*", "VBoxContainer", true, false).filter(
 		func(n: Node) -> bool: return n.has_signal(&"started")).front()
@@ -3730,12 +3751,12 @@ func _test_deathmatch() -> void:
 	check(start == lv.duel_spawns() and p.position.x == start.x and q.position.x == start.y
 		and p.state == Player.State.STOPPED and q.state == Player.State.STOPPED,
 		"two idle sticks hold both players where they started")
-	check(p._rain_exposure() == 0.0 and q._rain_exposure() == 0.0 and absf((start.x + start.y) * 0.5 - lv.length * 0.5) < 10.0,
-		"both start under cover near the middle of the street (%.1f, %.1f)" % [start.x, start.y])
-	check(p.gun.armed and q.gun.armed and Game.gun_pressure_mult() == 1.0,
-		"both players start armed with equal base equipment even on Main Street")
-	check(not lv.duel_camera.split and lv.cars.is_empty() and lv.checkpoints.is_empty(),
-		"one shared view without traffic or campaign checkpoints")
+	check(p._rain_exposure() == 0.0 and q._rain_exposure() == 0.0 and start.y - start.x > 40.0,
+		"both start under cover, well apart (%.1f, %.1f)" % [start.x, start.y])
+	check(p.gun.armed and q.gun.armed and Run.UPGRADES.all(func(u: StringName) -> bool: return p.tier(u) == 0 and q.tier(u) == 0),
+		"both players start armed with no upgrades, whatever the run has bought")
+	check(lv.duel_camera.split and lv.cars.is_empty() and lv.checkpoints.is_empty(),
+		"split views without traffic or campaign checkpoints")
 	var cam := lv.duel_camera
 	var width := get_viewport().get_visible_rect().size.x
 	var left_x := cam.screen_point(p).x / width
@@ -3772,6 +3793,7 @@ func _test_deathmatch() -> void:
 	await _idle_frames(45)
 	check(cam.split and cam.screen_point(q).x < width * 0.5 and cam.screen_point(p).x > width * 0.5,
 		"splitting after a crossover puts player two on the left")
+	await _test_parcels(lv)
 	# Fire through the actual input, pose, droplet collision and end-of-tick resolution.
 	p.position.x = 6.0
 	q.position.x = 9.0
@@ -3781,13 +3803,25 @@ func _test_deathmatch() -> void:
 	q.set_physics_process(true)
 	_key(KEY_E, true)
 	_key(KEY_F, true)
-	await _frames(32)
+	await _frames(60)   # the first shot leaves as the shaft levels and can sail over; the next lands
 	_key(KEY_F, false)
-	_key(KEY_E, false)
 	check(q.stats.wet_hit > 0.0 and p.stats.wet_hit == 0.0, "a shot wets the opponent and spares its shooter")
+	await _frames(30)
+	q.wet = 0.0
+	var clean := p.gun.fire()
+	await _frames(30)
+	_key(KEY_E, false)
+	check(clean.given_to(q) > 0.36 * q.wet_max() and clean.given_to(q) <= 0.4 * q.wet_max() + 0.001,
+		"a clean hit is worth 40%% (%.1f of %.0f)" % [clean.given_to(q), q.wet_max()])
+	p.tiers[&"pressure"] = 1
+	check(is_equal_approx(p.gun.fire().amount, 0.5 * q.wet_max()), "and 50% with a tier of pressure")
+	p.tiers.clear()
+	q.wet = 0.0
+	p.gun.shots = p.gun.capacity()
+	await _frames(40)
 	_key(KEY_J, true)
 	_key(KEY_O, true)
-	await _frames(60)   # the first shot leaves as the shaft levels and can sail over; the next lands
+	await _frames(60)
 	_key(KEY_O, false)
 	_key(KEY_J, false)
 	check(p.stats.wet_hit > 0.0, "player two can return fire to the left")
@@ -3825,7 +3859,8 @@ func _test_deathmatch() -> void:
 		check(lv.cars.is_empty() and not lv.attackers and not lv.helicopters and not lv.henchmen
 			and not lv.courier and not lv.drive_bys and not lv.runners and not lv.squalls
 			and lv.phones.is_empty() and WetBody.of_level(lv).size() == 2, "no player-triggered encounters on " + id)
-		check(lv.player._rain_exposure() == 0.0 and lv.player2._rain_exposure() == 0.0, "both start under cover on " + id)
+		check(maxf(lv.player._rain_exposure(), lv.player2._rain_exposure()) <= (Tun.f("tree_leak") + 0.001 if id == "long_lane" else 0.0),
+			"both start sheltered on %s (under its trees on Long Lane)" % id)
 		if id == "telstar_parade":
 			var x := lv.player2.position.x
 			var eta := lv.wash_eta(x, lv.elapsed)
@@ -3841,6 +3876,43 @@ func _test_deathmatch() -> void:
 	Game.autopilot = true
 	Game.current_level = Game.start_node
 	Game.run = was
+
+
+func _test_parcels(lv: Level) -> void:
+	var p := lv.player
+	var q := lv.player2
+	var dp := lv.parcels
+	var out := dp.lying.values().map(func(n: Node3D) -> float: return n.position.x)
+	check(out.size() == 3 and out.all(func(x: float) -> bool: return lv.rain_intensity(x) > 0.0 and not lv.is_covered(x)),
+		"three parcels start out in the rain: %s" % [out])
+	var u: StringName = dp.lying.keys()[0]
+	var x: float = dp.lying[u].position.x
+	q.position.x = x + 2.0
+	p.position.x = x
+	await _frames(2)
+	check(p.tier(u) == 1 and q.tier(u) == 0 and not dp.lying.has(u), "walking over a parcel upgrades that player only: " + u)
+	# Out of reach of everything, the street fills back up to its limit and no further.
+	p.position.x = 1.0
+	q.position.x = lv.end_x - 1.0
+	await _frames(int(Tun.f("duel_parcel_every_s") * 60.0) + 5)
+	check(dp.lying.size() == 3, "another lands within %d s" % int(Tun.f("duel_parcel_every_s")))
+	await _frames(int(Tun.f("duel_parcel_every_s") * 60.0) + 5)
+	check(dp.lying.size() == 3, "and never more than three lie about")
+	var kind: StringName = dp.lying.keys()[0]
+	p.tiers[kind] = DuelParcels.TIER_MAX
+	p.position.x = dp.lying[kind].position.x
+	await _frames(2)
+	check(dp.lying.has(kind) and p.tier(kind) == DuelParcels.TIER_MAX, "a player with every tier leaves it for the other")
+	p.tiers.clear()
+	for up: StringName in [&"barrel", &"wide", &"light", &"sturdy", &"pressure"]:
+		q.tiers[up] = 1
+	check(q.gun.reach() > p.gun.reach() and Game.gun_range() == Tun.f("gun_range"), "a barrel lengthens only its owner's reach")
+	q.tiers.clear()
+	# Nothing left to pick up mid-test.
+	for n: Node3D in dp.lying.values():
+		n.queue_free()
+	dp.lying.clear()
+	dp.set_physics_process(false)
 
 
 ## Feature captions play on the street that introduces the feature on each side of the start, every

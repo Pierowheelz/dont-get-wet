@@ -40,6 +40,11 @@ func capacity() -> int:
 	return int(Tun.f("gun_shots"))
 
 
+## Metres his shot carries before it is spent.
+func reach() -> float:
+	return Game.gun_range(player.tier(&"barrel"))
+
+
 ## Fractional shots caught on the canopy. Burst and wash collisions already account for missed water.
 func collect(water: float) -> void:
 	if armed and player.open > 0.0 and water > 0.0:
@@ -73,7 +78,7 @@ func refill_rate() -> float:
 	if player.level.rain_intensity(x) <= 0.0:
 		return 0.0
 	var top := player.umbrella.canopy_center()
-	return 0.0 if player._cast(top, top - player.rain_dir() * 30.0, Player.COVER_MASK) else Tun.f("gun_refill_rain")
+	return 0.0 if player._cast(top, top - player.rain_dir() * 30.0, Player.COVER_MASK) else player.rule("gun_refill_rain")
 
 
 ## True when a shot can go now: water in it and the last one cleared.
@@ -118,7 +123,7 @@ func on_line(body: WetBody) -> bool:
 ## The nearest body it can wet on `side` (+1 toward +X), within range of `from` (null if none).
 func mark(from: Vector3, side: float) -> WetBody:
 	var best: WetBody = null
-	var best_d := Game.gun_range() + 0.3
+	var best_d := reach() + 0.3
 	for body: WetBody in WetBody.of_level(player.level):
 		if body == player or not body.wettable():
 			continue
@@ -137,7 +142,6 @@ func fire() -> DropletBurst:
 	last_side = aim_sign()
 	var side := world_side()
 	var from := muzzle()
-	var reach := Game.gun_range()
 	var v0 := barrel() * SPEED
 	var m := mark(from, side)
 	if m and on_line(m):
@@ -146,8 +150,8 @@ func fire() -> DropletBurst:
 	var starts := PackedVector3Array()
 	starts.resize(vels.size())
 	starts.fill(from)
-	var burst := DropletBurst.spawn(player.level, starts, vels, Tun.f("gun_hit") * Game.gun_pressure_mult(),
-		{"full": HIT_FULL, "per_point": HIT_PER_POINT, "cause": &"shot", "shooter": player, "reach": reach,
+	var burst := DropletBurst.spawn(player.level, starts, vels, player.rule("gun_hit") * Game.gun_pressure_mult(player.tier(&"pressure")),
+		{"full": HIT_FULL, "per_point": HIT_PER_POINT, "cause": &"shot", "shooter": player, "reach": reach(),
 		"reach_jitter": REACH_JITTER, "size": 0.06, "trail": 4, "color": Color(0.75, 0.86, 1.0, 0.6)})
 	burst.done.connect(func(_landed: int, _stopped: int) -> void:
 		for body: WetBody in WetBody.of_level(player.level):

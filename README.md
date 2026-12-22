@@ -90,18 +90,28 @@ Touch screens get on-screen controls.
 
 ## Local deathmatch
 
-Choose **Local deathmatch** on the title screen. Each player joins with their own device: A on a
+**Local deathmatch** appears on the title screen once a run in either direction has unlocked the
+umbrella's water gun. Each player joins with their own device: A on a
 gamepad, Space on the left keys or Enter on the right keys. Move left or right to pick Player 1 or
-Player 2, then pick any built street. Both players start under cover near opposite edges of the
-same view, about halfway down the street. Walk apart to zoom out and
-split the screen. Come together to share one view again. If you cross, the leftmost player
+Player 2, then pick any built street. You start well apart, each in your own half of the screen,
+under cover where the street has any, and about 30 seconds' walk from meeting. Come together to
+share one view, and walk apart to split it again. If you cross, the leftmost player
 gets the left half when the screen splits again.
 
-**First to 100% wet loses.** Both umbrellas have a water gun. Aim with the umbrella closed
-and fire at close range. Hold it open in the rain to refill, or stand under a gutter for a
-faster refill. Blocking a shot or catching a train’s spray also tops it up.
+**First to 100% wet loses.** Both umbrellas have a water gun, and a clean hit is worth 40%. Aim with
+the umbrella closed and fire at close range. Hold it open in the rain to refill, or stand under a
+gutter for a faster refill. Blocking a shot or catching a train’s spray also tops it up.
 Rain and passing trains can soak either player. Traffic and scripted encounters
-sit this one out. Both players use the same base equipment, and matches leave your runs alone.
+sit this one out.
+
+**Parcels.** Both players start with the basic umbrella. Walk over a parcel to take the upgrade marked
+on it, up to three tiers of each: sturdy (tires you less), wide (covers more), light (opens faster),
+barrel (longer range) or pressure (harder hits). Three lie between you at the start, and a new one
+lands in the rain every 15 seconds or so, nearer whoever is wetter. The strip at the top of the
+screen shows where they are. Upgrades last for one match, and matches leave your runs alone.
+
+**Stamina and drying.** Holding the umbrella up tires you even when you stand still, so you can't wait
+under it for long. Running costs much less than it does on a run. Standing under cover dries you slowly.
 
 | Action | Gamepad | Left keys | Right keys |
 |---|---|---|---|

@@ -13,6 +13,7 @@ var nodes: Dictionary = {}          # id -> node dict from levels/index.json
 var start_node := ""
 var branch: Dictionary = {}         # id -> "" (the start node) / "left" / "right"
 var runs: Dictionary = {}           # direction ("" while undecided) -> Run, every run in the save
+var gun_unlocked := false           # some run has earned the umbrella shot; opens the deathmatch, and outlives that run
 var run: Run                        # the active run; a fresh unsaved one when there are no runs
 var current_level := ""             # level being played
 var deathmatch := false             # local match, independent of the active run
@@ -260,7 +261,11 @@ func armed(id: String) -> bool:
 
 ## The shop offers the shot's upgrades once the run has walked the street before the first armed one.
 func gun_upgrades_open() -> bool:
-	return run.completed.any(func(id: String) -> bool: return street_number(id) >= GUN_FROM - 1)
+	return _earned_gun(run)
+
+
+func _earned_gun(r: Run) -> bool:
+	return r.completed.any(func(id: String) -> bool: return street_number(id) >= GUN_FROM - 1)
 
 
 func upgrade_offered(u: StringName) -> bool:
@@ -409,9 +414,7 @@ func gun_pressure_mult(level := -1) -> float:
 
 
 func _lvl(u: StringName, level: int) -> int:
-	if level >= 0:
-		return level
-	return 0 if deathmatch else upgrade_level(u)
+	return level if level >= 0 else upgrade_level(u)
 
 
 # --- scoring ------------------------------------------------------------------
@@ -444,6 +447,7 @@ func finish_level(id: String, wetness: float, time: float, par: float) -> Dictio
 		run.best[id] = {"score": score, "wet": wet_pct, "time": time, "grade": grade_for(score)}
 	if not run.completed.has(id):
 		run.completed.append(id)
+	gun_unlocked = gun_unlocked or gun_upgrades_open()
 	if id == map_pick:
 		run.current_node = id
 	checkpoint = {}
@@ -470,7 +474,7 @@ func points_to_next_token(best: int) -> int:
 func save_game() -> void:
 	if autopilot:
 		return
-	var d := {"version": SAVE_VERSION, "settings": settings, "active": run.direction,
+	var d := {"version": SAVE_VERSION, "settings": settings, "active": run.direction, "gun_unlocked": gun_unlocked,
 		"runs": runs.values().map(func(r: Run) -> Dictionary: return r.to_dict()),
 		"achievements": achievements.to_dict()}
 	# Write to a temp file then swap it in, so a crash mid-write can't corrupt the save.
@@ -486,6 +490,7 @@ func save_game() -> void:
 
 func load_game() -> void:
 	runs = {}
+	gun_unlocked = false
 	run = Run.new("", start_node)
 	if autopilot or not FileAccess.file_exists(save_path):
 		return
@@ -507,6 +512,8 @@ func load_game() -> void:
 		var r: Run = Run.from_dict(rd, nodes, start_node) if rd is Dictionary else null
 		if r != null and not runs.has(r.direction):
 			runs[r.direction] = r
+	# Saves from before the flag was kept earn it from their runs.
+	gun_unlocked = str(d.get("gun_unlocked", false)) == "true" or runs.values().any(_earned_gun)
 	if runs.size() > 1:
 		runs.erase("")    # an undecided run only exists before any direction does
 	var active: Variant = d.get("active", "")
@@ -541,6 +548,7 @@ static func legacy_side(current: String, walked: Array, sides: Dictionary) -> St
 ## Forgets every run. Settings and achievements stay.
 func reset_progress() -> void:
 	runs = {}
+	gun_unlocked = false
 	run = Run.new("", start_node)
 	save_game()
 

@@ -1,7 +1,14 @@
 extends "res://src/ui/hud.gd"
-## Each player's colour follows them through a crossover. The meters follow screen order.
+## Each player's colour follows them through a crossover. The meters follow screen order. Between them
+## a strip of the street shows where both players and the parcels are, on screen or not.
 
 const COLORS := [UIStyle.RAIN, UIStyle.AMBER]
+const STRIP_MARGIN := 570.0    # px from either edge of the screen to the strip: clear of the players' panels
+const STRIP_Y := 88.0
+const STRIP_SPAN := 150.0      # m of street the strip covers, round the middle; anyone further out sits at its end
+const FLASH_S := 1.5           # s a newly gained tier flashes
+
+var _flash := {}               # [duel_slot, upgrade] -> _t it stops flashing
 
 
 func _ready() -> void:
@@ -9,6 +16,7 @@ func _ready() -> void:
 	_meters = DrawBox.new(_draw_duel, Vector2.ZERO, true)
 	_meters.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_meters)
+	level.parcels.taken.connect(func(by: Player, u: StringName) -> void: _flash[[by.duel_slot, u]] = _t + FLASH_S)
 	# Either controller matters, even if the other one sent the most recent input.
 	Input.joy_connection_changed.connect(_pad_changed)
 
@@ -35,6 +43,26 @@ func _draw_duel(ci: Control) -> void:
 	var spread := maxf(0.0, (70.0 - (r.x - l.x)) * 0.5)
 	_draw_player(ci, left, 52.0, l + Vector2(-spread, 20))
 	_draw_player(ci, right, ci.size.x - 472.0, r + Vector2(spread, 20))
+	_draw_strip(ci)
+
+
+func _draw_strip(ci: Control) -> void:
+	var x0 := STRIP_MARGIN
+	var x1 := ci.size.x - STRIP_MARGIN
+	var span := minf(STRIP_SPAN, level.end_x)
+	var from: float = (level.end_x - span) * 0.5
+	var at := func(x: float) -> float: return lerpf(x0, x1, clampf((x - from) / span, 0.0, 1.0))
+	ci.draw_line(Vector2(x0, STRIP_Y + 1), Vector2(x1, STRIP_Y + 1), Color(0, 0, 0, 0.5), 6.0, true)
+	ci.draw_line(Vector2(x0, STRIP_Y), Vector2(x1, STRIP_Y), Color(1, 1, 1, 0.25), 4.0, true)
+	for parcel: Node3D in level.parcels.lying.values():
+		var c := Vector2(at.call(parcel.position.x), STRIP_Y)
+		ci.draw_rect(Rect2(c - Vector2(9, 8), Vector2(18, 16)), UIStyle.INK)
+		ci.draw_rect(Rect2(c - Vector2(7, 6), Vector2(14, 12)), UIStyle.GOLD)
+	for p: Player in [level.player, level.player2]:
+		var phase: float = level.elapsed * 7.0 if p.speed > 0.05 else 0.0
+		var feet := Vector2(at.call(p.position.x), STRIP_Y - 1)
+		UIStyle.draw_walker(ci, feet + Vector2(1, 2), 36.0, Color(0, 0, 0, 0.5), phase)
+		UIStyle.draw_walker(ci, feet, 36.0, COLORS[p.duel_slot], phase)
 
 
 func _draw_player(ci: Control, p: Player, x: float, tag: Vector2) -> void:
@@ -43,7 +71,7 @@ func _draw_player(ci: Control, p: Player, x: float, tag: Vector2) -> void:
 	var shadow := Color(0, 0, 0, 0.8)
 	var wet := p.wet / p.wet_max()
 	var wet_color := color.lerp(C_BAD, 0.6 + 0.35 * sin(_t * 9.0)) if wet >= 0.8 else color
-	_rounded(ci, Rect2(x - 18, 24, 456, 134), 8, Color(UIStyle.INK, 0.76))
+	_rounded(ci, Rect2(x - 18, 24, 456, 182), 8, Color(UIStyle.INK, 0.76))
 	_caption(ci, Vector2(x, 80), name_tag, UIStyle.F_TITLE, 58, color, shadow)
 	UIStyle.draw_drop(ci, Vector2(x + 23, 116), 38, C_TEXT, wet_color, wet)
 	x += 68
@@ -56,10 +84,22 @@ func _draw_player(ci: Control, p: Player, x: float, tag: Vector2) -> void:
 	var step := 162.0 / p.gun.capacity()
 	for i in p.gun.capacity():
 		_bar(ci, Rect2(x + 194 + i * step, 127, step - 4, 8), p.gun.shots - i, color)
+	for i in Run.UPGRADES.size():
+		_draw_tier(ci, p, Run.UPGRADES[i], Vector2(x - 68 + i * 86, 178), color)
 	tag.y = minf(tag.y, ci.size.y - 54)
 	_rounded(ci, Rect2(tag.x - 29, tag.y, 58, 38), 6, UIStyle.INK)
 	ci.draw_colored_polygon(PackedVector2Array([tag + Vector2(-8, 0), tag + Vector2(0, -9), tag + Vector2(8, 0)]), color)
 	ci.draw_string(UIStyle.F_BOLD, tag + Vector2(-29, 28), name_tag, HORIZONTAL_ALIGNMENT_CENTER, 58, 26, color)
+
+
+## One upgrade in a player's panel: its name over a pip for each tier.
+func _draw_tier(ci: Control, p: Player, u: StringName, at: Vector2, color: Color) -> void:
+	var tier := p.tier(u)
+	var flash: bool = _flash.get([p.duel_slot, u], 0.0) > _t and sin(_t * 16.0) > 0.0
+	var lit := UIStyle.GOLD if flash else color
+	_caption(ci, at, DuelParcels.label(u), UIStyle.F_COND, 18, lit if tier > 0 else UIStyle.MUTED, Color(0, 0, 0, 0.8))
+	for i in DuelParcels.TIER_MAX:
+		ci.draw_rect(Rect2(at + Vector2(i * 22, 8), Vector2(18, 6)), lit if i < tier else Color(1, 1, 1, 0.14))
 
 
 func _toggle_pause() -> void:

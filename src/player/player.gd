@@ -72,6 +72,7 @@ const Controls := preload("res://src/core/duel_input.gd")
 var duel_slot := -1
 var facing := 1.0                  # +1 facing +X, -1 facing -X (always +1 in the campaign)
 const TURN_SPEED := 10.0           # rad/s he turns round at (through facing the camera)
+var tiers := {}                    # duel: upgrade -> tier, from the parcels picked up this match (DuelParcels)
 const DUEL_EDGE := 0.5             # m short of x = 0 he is held at; the far end is level.end_x
 const TURN_READY := 0.7            # cos of how far round he must be before he walks off the new way
 var _controls: Controls
@@ -254,7 +255,7 @@ func _physics_process(delta: float) -> void:
 
 	var smax := Tun.f("stamina_max")
 	# --- umbrella open/close: same speed both ways, reverses from wherever it is ---------------
-	var open_rate := 1.0 / maxf(Game.umbrella_open_time(), 0.05)
+	var open_rate := 1.0 / maxf(Game.umbrella_open_time(tier(&"light")), 0.05)
 	open = move_toward(open, u, open_rate * delta)
 	if open <= 0.0 and not gun.armed:
 		Inputs.mouse_tilt = 0.0
@@ -290,26 +291,29 @@ func _physics_process(delta: float) -> void:
 	var wind := _wind() * facing   # + behind him
 	hurry = h if (not exhausted and stamina > 0.0 and state == State.WALK) else 0.0
 	var drain := 0.0
-	if open > 0.0 and state != State.STOPPED:   # holding it up while standing still is free
-		drain += Tun.f("stamina_drain_umbrella") * open * Game.umbrella_drain_mult()
+	var strain := Game.umbrella_drain_mult(tier(&"sturdy"))
+	# Holding it up while standing still is free in the campaign; in a duel nobody camps under one.
+	if open > 0.0 and (state != State.STOPPED or duel_slot >= 0):
+		drain += Tun.f("stamina_drain_umbrella") * open * strain
 		var still: float = level.wind(position.x, false)   # a squall's gust costs stamina_drain_gust instead
-		drain += Tun.f("stamina_drain_wind") * still * still * open * Game.umbrella_drain_mult()
+		drain += Tun.f("stamina_drain_wind") * still * still * open * strain
 	# In a helicopter's wash the open canopy fights the downdraught, standing still or not.
 	var rotor: float = level.rotor_at(position.x, level.elapsed) if open > 0.0 else 0.0
 	if rotor > 0.0:
-		drain += Tun.f("stamina_drain_rotor") * open * rotor * Game.umbrella_drain_mult()
+		drain += Tun.f("stamina_drain_rotor") * open * rotor * strain
 	# In a squall's gust it fights the wind too, and is shoved over the way it blows and bent (less
 	# with Sturdy Frame), buffeting.
 	var push: float = level.gust_push(position.x, level.elapsed) * open
 	if push != 0.0:
-		drain += Tun.f("stamina_drain_gust") * absf(push) * Game.umbrella_drain_mult()
-	var shove := push * Game.jet_shove_mult() * facing
+		drain += Tun.f("stamina_drain_gust") * absf(push) * strain
+	var shove := push * Game.jet_shove_mult(tier(&"sturdy")) * facing
 	var buffet := 0.8 + 0.2 * sin(level.elapsed * 8.3) * sin(level.elapsed * 3.1 + 0.6)
 	gust_kick = move_toward(gust_kick, shove * Tun.f("gust_shove") * buffet, 2.5 * delta)
 	gust_droop = move_toward(gust_droop, absf(shove) * GUST_DROOP, 1.5 * delta)
 	if hurry > 0.0:
 		# Scales from zero so a lightly-resting trigger costs almost nothing.
-		drain += Tun.f("stamina_drain_hurry") * minf(hurry * 2.0, 1.0) + (Tun.f("stamina_drain_run") - Tun.f("stamina_drain_hurry")) * maxf(hurry * 2.0 - 1.0, 0.0)
+		var brisk := rule("stamina_drain_hurry")
+		drain += brisk * minf(hurry * 2.0, 1.0) + (rule("stamina_drain_run") - brisk) * maxf(hurry * 2.0 - 1.0, 0.0)
 	if open <= 0.0 and hurry < 0.05:
 		stamina += (Tun.f("stamina_regen_stopped") if state == State.STOPPED else Tun.f("stamina_regen")) * delta
 	stamina = clampf(stamina - drain * delta, 0.0, smax)
@@ -370,6 +374,10 @@ func _physics_process(delta: float) -> void:
 	stats["wet_shower"] += shower_hit * Tun.f("wet_shower_rate") * delta
 	_check_puddles()
 	drying = dry_speed(level.dry_rate(position.x, open), wet / Tun.f("wet_max"), level.dry_falloff)
+	if sheltered and gain <= 0.0:
+		drying = maxf(drying, rule("dry_cover_rate"))   # steady, however wet he is
+	if wet >= Tun.f("wet_max"):
+		drying = 0.0   # already soaked by a shot or splash since the last step: too late to dry
 	stats["dried"] += minf(drying * delta, wet)
 	wet = clampf(wet + (gain - drying) * delta, 0.0, Tun.f("wet_max"))
 	_dry_from = maxf(_dry_from, wet) if drying > 0.0 else wet
@@ -380,6 +388,17 @@ func _physics_process(delta: float) -> void:
 	_prev_x = position.x
 	if duel_slot < 0 and position.x >= level.end_x:
 		_begin_entering()
+
+
+## A tunable as it applies to him: the `duel` block of tunables.json replaces some in a deathmatch.
+func rule(key: String) -> float:
+	var duel := Tun.dict("duel")
+	return float(duel[key]) if duel_slot >= 0 and duel.has(key) else Tun.f(key)
+
+
+## His tier of upgrade `u`: the run's in the campaign, what he has picked up this match in a deathmatch.
+func tier(u: StringName) -> int:
+	return int(tiers.get(u, 0)) if duel_slot >= 0 else Game.upgrade_level(u)
 
 
 ## A deathmatch player's walk: the stick's push (signed along X) at the speed the campaign's rules
@@ -481,7 +500,7 @@ func _update_umbrella() -> void:
 			var from: Transform3D = visual.get_grip(&"left").global_transform
 			umbrella.global_transform = Transform3D(from.basis.orthonormalized().slerp(grip.global_basis.orthonormalized(), swing),
 					from.origin.lerp(grip.global_position, swing))
-	umbrella.set_state(open, Game.umbrella_radius(), _canopy_droop())
+	umbrella.set_state(open, Game.umbrella_radius(tier(&"wide")), _canopy_droop())
 
 
 ## How far the canopy sags: exhausted, knocked by a jet or bent by a gust, whichever is most.

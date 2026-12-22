@@ -223,10 +223,54 @@ func _run() -> void:
 	await _frames(60)
 	check(p1.wet > 0.0 and is_equal_approx(p1.wet, p2.wet), "furled in the rain, both get wet alike: %.2f, %.2f" % [p1.wet, p2.wet])
 
+	await _test_rules(tun)
+
 	street.queue_free()
 	await _frames(2)
 	print("\n%s" % ("PASSED" if failures == 0 else "FAILED: %d failed check%s" % [failures, "" if failures == 1 else "s"]))
 	quit(0 if failures == 0 else 1)
+
+
+func _test_rules(tun: Node) -> void:
+	await _new_street(10.0, 20.0)
+	p1.open = 1.0
+	p1.stamina = 50.0
+	p1.gun.shots = 0.0
+	_key(KEY_SPACE, true)
+	await _frames(12)
+	var s0: float = p1.stamina
+	var w0: float = p1.gun.shots
+	await _frames(60)
+	_key(KEY_SPACE, false)
+	check(p1.state == p1.State.STOPPED and absf(s0 - p1.stamina - tun.f("stamina_drain_umbrella")) < 0.1,
+		"standing still with the umbrella up costs as much as walking with it: %.2f a second" % (s0 - p1.stamina))
+	check(absf(p1.gun.shots - w0 - 4.0 * tun.f("gun_refill_rain")) < 0.01, "plain rain refills four times as fast: %.2f a second" % (p1.gun.shots - w0))
+
+	await _new_street(5.0, 25.0)
+	street.rain = 0.0
+	_key(KEY_D, true)
+	_key(KEY_SHIFT, true)
+	await _frames(30)
+	s0 = p1.stamina
+	await _frames(60)
+	_key(KEY_D, false)
+	_key(KEY_SHIFT, false)
+	check(absf(s0 - p1.stamina - 0.4 * tun.f("stamina_drain_run")) < 0.1, "running costs 60%% less: %.2f a second" % (s0 - p1.stamina))
+
+	await _new_street(10.0, 20.0)
+	var roof := StaticBody3D.new()
+	roof.collision_layer = 1 << 1
+	var col := CollisionShape3D.new()
+	col.shape = BoxShape3D.new()
+	col.shape.size = Vector3(4.0, 0.2, 6.0)
+	roof.add_child(col)
+	roof.position = Vector3(10.0, 3.0, p1.position.z)
+	street.add_child(roof)
+	await _frames(3)
+	for start: float in [40.0, 8.0]:
+		p1.wet = start
+		await _frames(60)
+		check(absf(start - p1.wet - 0.5) < 0.02, "under cover he dries 0.5 a second from %.0f wet: %.2f" % [start, start - p1.wet])
 
 
 ## [P1's canopy lean toward +X, P2's toward -X]: each walker's lean ahead, as he faces.

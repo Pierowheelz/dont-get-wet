@@ -81,12 +81,14 @@ func _screen() -> Vector2:
 
 func _check_spawn() -> void:
 	var w := _screen().x
-	var off: float = duel_camera.spawn_offset(level)
-	print("aspect %.2f: spawn offset %.2f m" % [w / _screen().y, off])
-	_place(off * 2.0)
+	var at: Vector2 = level.duel_spawns()
+	print("aspect %.2f: spawns %.2f, %.2f" % [w / _screen().y, at.x, at.y])
+	level.player.position.x = at.x
+	level.player2.position.x = at.y
+	dc.update_view(10.0)
 	var l: float = dc.screen_point(level.player).x / w
 	var r: float = dc.screen_point(level.player2).x / w
-	check(not dc.split, "spawned walkers share one view")
+	check(dc.split, "spawned walkers each have their own half")
 	check(absf(l - duel_camera.INSET) < 0.03 and absf(1.0 - r - duel_camera.INSET) < 0.03,
 		"spawned walkers stand about %d%% in from either edge (%.3f, %.3f)" % [duel_camera.INSET * 100, l, r])
 

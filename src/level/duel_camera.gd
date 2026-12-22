@@ -9,8 +9,8 @@ extends Node
 ## Shared, the root viewport renders level.camera as usual. Split, two half-width SubViewports render
 ## the same World3D and the root renders no 3D. Each half has its own rain.
 
-const INSET := 0.12          # share of the screen's width between a walker and its edge: at spawn, and at the widest shared view
-const MAX_ZOOM := 1.75       # the shared view backs out to this many times its spawn distance before it splits
+const INSET := 0.12          # share of the screen's width between a walker and its edge at the widest shared view
+const MAX_ZOOM := 1.75       # the shared view backs out to this many times the street's own camera distance before it splits
 const TARGET_Y := 1.0        # the height on a walker that the framing measures to (the chest)
 const LABEL_Y := 2.35        # screen_point's height above the feet: just over an open umbrella
 const FOLLOW := 6.0          # 1/s: how quickly the framing catches the walkers up (as the campaign camera)
@@ -72,19 +72,6 @@ class Lens:
 
 	func eye(x: float, pull: float) -> Vector3:
 		return Vector3(x, height + pull * Level.CAM_PULL_RISE, Tun.f("player_z") + distance + pull)
-
-
-## How far either side of the middle of the street to place the walkers: each INSET in from its edge
-## of the shared view at the street's own lens, before the view has backed out at all.
-static func spawn_offset(lv: Level) -> float:
-	var l := Lens.new(lv, _aspect_of(lv.get_viewport()))
-	return l.span(l.depth0) * 0.5
-
-
-## How far apart the walkers stand when the shared view splits, at the current screen aspect.
-static func split_separation(lv: Level) -> float:
-	var l := Lens.new(lv, _aspect_of(lv.get_viewport()))
-	return l.span(l.depth(l.pull_max))
 
 
 static func _aspect_of(vp: Viewport) -> float:

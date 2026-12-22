@@ -40,6 +40,7 @@ var player: Player
 var deathmatch := false
 var player2: Player
 var duel_camera: DuelCamera
+var parcels: DuelParcels        # the upgrades lying about a deathmatch street, or null
 var camera: Camera3D
 var rain_fx: RainFX
 var hud: Node
@@ -106,6 +107,10 @@ func _ready() -> void:
 		var at := duel_spawns()
 		player = _duelist(0, at.x)
 		player2 = _duelist(1, at.y)
+		parcels = DuelParcels.new()
+		parcels.name = "Parcels"
+		parcels.level = self
+		add_child(parcels)
 		# Resolve both players together after their weather and all in-flight shots this tick.
 		process_physics_priority = 100
 	else:
@@ -150,39 +155,28 @@ func _ready() -> void:
 
 
 const SPAWN_STEP := 0.25          # m between the spots duel_spawns tries
-const SPAWN_MIN_SEP := 0.6         # share of the usual spacing two covered starts may close to
+const SPAWN_SEARCH := 20.0         # m in toward the middle it looks for cover to start under
 const SPAWN_BODY := [Vector3(-0.25, 0.4, 0.0), Vector3(0.25, 0.4, 0.0), Vector3(-0.25, 1.85, 0.0),
 	Vector3(0.25, 1.85, 0.0), Vector3(0.0, 1.5, 0.25), Vector3(0.0, 1.5, -0.25)]
 
 
-## Where the two duellists start: both out of the rain, as near the middle of the street as there is
-## cover, P1 left. Their usual spacing puts them near the edges of the shared view; they may start
-## further apart (never so far the view splits), or a little closer, to find cover. With no covered
-## pair at all, the usual spots either side of the middle.
+## Where the two duellists start, P1 left: duel_start_frac in from either end of the street, or closer
+## to its middle where walking toward each other from there, umbrellas up, would take them longer than
+## duel_approach_s. Each then starts under the first cover from there in toward the middle, or the
+## first tree on a street with no cover nearby.
 func duel_spawns() -> Vector2:
-	var mid := length * 0.5
-	var offset := DuelCamera.spawn_offset(self)
-	var max_sep := DuelCamera.split_separation(self) - 1.0
-	var covered: Array[float] = []
-	var b := Vector2(Player.DUEL_EDGE + 0.5, end_x - 0.5)
-	for i in int((b.y - b.x) / SPAWN_STEP) + 1:
-		var x := b.x + i * SPAWN_STEP
-		if is_covered(x):
-			covered.append(x)
-	var best := Vector2(mid - offset, mid + offset)
-	var best_cost := INF
-	for i in covered.size():
-		for j in range(i + 1, covered.size()):
-			var sep := covered[j] - covered[i]
-			if sep < 2.0 * offset * SPAWN_MIN_SEP:
-				continue
-			if sep > max_sep:
-				break
-			var cost := absf((covered[i] + covered[j]) * 0.5 - mid) + 0.5 * absf(sep - 2.0 * offset)
-			if cost < best_cost:
-				best_cost = cost
-				best = Vector2(covered[i], covered[j])
-	return best
+	var gap := minf((1.0 - 2.0 * Tun.f("duel_start_frac")) * end_x,
+		2.0 * Tun.f("walk_speed_umbrella") * Tun.f("duel_approach_s"))
+	return Vector2(_covered_from((end_x - gap) * 0.5, 1.0), _covered_from((end_x + gap) * 0.5, -1.0))
+
+
+## The first covered spot from x along `dir`, else the first well under trees, else x itself.
+func _covered_from(x: float, dir: float) -> float:
+	for shelter: Callable in [is_covered, func(at: float) -> bool: return under_trees(at - 0.5) and under_trees(at + 0.5)]:
+		for i in int(SPAWN_SEARCH / SPAWN_STEP) + 1:
+			if shelter.call(x + dir * i * SPAWN_STEP):
+				return x + dir * i * SPAWN_STEP
+	return x
 
 
 ## Whether someone standing at x, umbrella down, is under solid cover from the way the rain falls

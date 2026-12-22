@@ -4,6 +4,7 @@ extends Control
 const Backdrop := preload("res://src/ui/menu_backdrop.gd")
 const Drips := preload("res://src/ui/title_drips.gd")
 const PostFX := preload("res://src/fx/post_fx.gd")
+const MapScreen := preload("res://src/ui/map_screen.gd")
 const LEFT := 132.0
 const COL_W := 560.0
 const MAIN_Y := 490.0
@@ -324,7 +325,8 @@ func _main_buttons() -> void:
 		first = _slots()
 	if Game.map_order().any(func(id: String) -> bool: return Game.replay_run(id) != null):
 		_btn("Replay a street", _replay_list)
-	_btn("Local deathmatch", _duel_join)
+	if Game.gun_unlocked:
+		_btn("Local deathmatch", _duel_join)
 	_btn("Settings", _settings)
 	if Game.achievements.in_game():
 		var pair := HBoxContainer.new()
@@ -460,7 +462,15 @@ func _deathmatch() -> void:
 	guide.add_theme_constant_override("separation", 12)
 	card.add_child(guide)
 	guide.add_child(UIStyle.label("FIRST TO 100% WET LOSES", &"HeaderSmall"))
-	guide.add_child(UIStyle.label("Dodge the rain and soak your friend.\nOpen your umbrella in the rain to refill.", &"BodyLabel", 24))
+	guide.add_child(UIStyle.label("Open your umbrella in the rain to refill.\nStand under cover to dry off.\nWalk over a parcel to take its upgrade.", &"BodyLabel", 24))
+	guide.add_child(HSeparator.new())
+	var parcels := GridContainer.new()
+	parcels.columns = 2
+	parcels.add_theme_constant_override("h_separation", 32)
+	guide.add_child(parcels)
+	for u: StringName in Run.UPGRADES:
+		parcels.add_child(UIStyle.label(DuelParcels.label(u), &"BodyLabel", 24, UIStyle.AMBER))
+		parcels.add_child(UIStyle.label(MapScreen.UPGRADE_INFO[u][1], &"BodyLabel", 24))
 	guide.add_child(HSeparator.new())
 	var keys := GridContainer.new()
 	keys.columns = 4
