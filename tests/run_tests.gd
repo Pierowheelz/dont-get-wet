@@ -1244,7 +1244,7 @@ func _tests() -> Array[Callable]:
 		_test_dynamic_resolution, _test_menu_width,
 		_test_credits_scroll, _test_slider_saves, _test_shop_fits, _test_small_screen_text, _test_tree_cover,
 		_test_country_build, _test_suburban_build, _run_tests, _test_storefronts, _test_deathmatch,
-		_test_lessons
+		_test_lessons, _test_achievements_on_street, _test_achievement_streak, _test_achievements_on_steam
 	]
 
 
@@ -3859,3 +3859,181 @@ func _test_lessons() -> void:
 	check(lv.hud._hint_template.begins_with("Headlights"), "Mill Road teaches it independently on the left")
 	Game.run = was
 	await _drop_street(lv)
+
+
+# --- achievements -----------------------------------------------------------------------------
+
+## Runs `body` as a player would play, on a throwaway save with nothing unlocked.
+func _with_fresh_achievements(body: Callable) -> void:
+	var real_path := Game.save_path
+	var clear := func() -> void:
+		Game.achievements.restore(null)
+		Game.achievements._carried = []
+	Game.save_path = OS.get_temp_dir().path_join("dgw_achievements_%d.json" % OS.get_process_id())
+	Game.autopilot = false
+	clear.call()
+	await body.call()
+	clear.call()
+	DirAccess.remove_absolute(Game.save_path)
+	Game.save_path = real_path
+	Game.autopilot = true
+
+
+func _toasts() -> Array:
+	return labels_of(Game.achievements._toast) if Game.achievements._toast else []
+
+
+## Soaked, splashed and dried on real streets.
+func _test_achievements_on_street() -> void:
+	await _with_fresh_achievements(func() -> void:
+		var a := Game.achievements
+		var lv := await _street_with({})
+		var p: Player = lv.player
+		var zone: Array = lv.sun_zones[0]
+		p.position.x = (zone[0] + zone[1]) * 0.5
+		p.open = 0.0
+		p.wet = Tun.f("wet_max") * 0.95
+		Game.debug_stop = 0.0
+		await get_tree().physics_frame
+		var secs := 0.0
+		while p.wet > Tun.f("wet_max") * 0.5 and secs < 300.0:
+			p._physics_process(1.0 / 60.0)
+			secs += 1.0 / 60.0
+		await _idle_frames(2)
+		check(not a.unlocked.has(&"patient"), "drying from 95%% to %.0f%% isn't yet half" % (p.wet / Tun.f("wet_max") * 100.0))
+		var half := p.wet
+		var in_sun := p.position.x
+		p.position.x = zone[1] + 1.0   # a step out of the sun ends the spell
+		p._physics_process(1.0 / 60.0)
+		p.position.x = in_sun
+		for i in 2400:
+			p._physics_process(1.0 / 60.0)
+		await _idle_frames(2)
+		check(p.wet < half and not a.unlocked.has(&"patient"), "two shorter spells don't add up")
+		p.wet = Tun.f("wet_max") * 0.95
+		secs = 0.0
+		while p.wet > Tun.f("wet_max") * 0.44 and secs < 300.0:
+			p._physics_process(1.0 / 60.0)
+			secs += 1.0 / 60.0
+		await _idle_frames(2)
+		check(a.unlocked == [&"patient"], "drying off half at once unlocks it, after %.0f s in the sun: %s" % [secs, a.unlocked])
+		Game.debug_stop = NAN
+		p.splash_done(Tun.f("wet_car_splash") * 0.5)
+		check(not a.unlocked.has(&"roadkill"), "a splash half caught on the umbrella isn't roadkill")
+		p.fail(&"made")
+		await _idle_frames(2)
+		check(not a.unlocked.has(&"got_wet"), "failing while dry isn't getting wet")
+		await _drop_street(lv)
+
+		lv = await _street_with({})
+		lv.player.wet = Tun.f("wet_max") + 1.0
+		lv.player._physics_process(1.0 / 60.0)
+		await _idle_frames(2)
+		check(a.unlocked.has(&"got_wet") and _toasts().has("I GOT WET"), "getting soaked unlocks and announces it: %s" % [_toasts()])
+		await _drop_street(lv)
+
+		var cx := -1.0
+		for c in Game.level_data("kiln_street")["crossings"]:
+			if c.get("car", false) and cx < 0.0:
+				cx = float(c["x"])
+		await _crossing_run(cx, cx - 16.0, 0.0)
+		Game.autopilot = false
+		check(a.unlocked.has(&"roadkill"), "walking into a car's splash with the umbrella shut is roadkill")
+		var was := a.unlocked.duplicate()
+		Game.load_game()
+		check(a.unlocked.size() == 3 and was.all(func(id: StringName) -> bool: return a.unlocked.has(id)),
+			"unlocked achievements reload from the save: %s" % [a.unlocked])
+		Game.reset_progress()
+		Game.load_game()
+		check(a.unlocked.size() == 3, "resetting progress keeps them"))
+
+
+func _test_achievement_streak() -> void:
+	await _with_fresh_achievements(func() -> void:
+		var a := Game.achievements
+		var streets := Game.map_order().filter(func(id: String) -> bool: return not Game.is_soon(id))
+		var walk := func(id: String, wet: float, restarts := 0) -> void:
+			a.street_started()
+			a.street_finished(id, wet, restarts)
+		walk.call(streets[0], 0.6)
+		check(a.unlocked.is_empty(), "a street finished 1% wet isn't dry")
+		walk.call(streets[0], 0.4)
+		check(a.unlocked == [&"dry"], "a street the score card calls 0% wet is")
+		for i in range(1, 4):
+			walk.call(streets[i], 30.0)
+		walk.call(streets[1], 30.0)
+		check(a.clean.size() == 4 and not a.unlocked.has(&"pro"), "replaying a street doesn't count twice: %s" % [a.clean])
+		a.street_started()   # gives up on this one...
+		walk.call(streets[4], 30.0)
+		check(a.clean == [streets[4]] and not a.unlocked.has(&"pro"), "restarting a street starts the count again: %s" % [a.clean])
+		walk.call(streets[0], 30.0, 1)
+		check(a.clean.is_empty(), "a street finished from a checkpoint ends the count")
+		for i in 4:
+			walk.call(streets[i], 30.0)
+		Game.save_game()
+		Game.load_game()
+		a.street_started()
+		Game.load_game()     # quit in the middle of the fifth
+		check(a.clean.is_empty(), "quitting in the middle of a street ends the count")
+		a._carried = []
+		for i in 4:
+			walk.call(streets[i], 30.0)
+		Game.save_game()
+		Game.load_game()     # quit between streets
+		walk.call(streets[4], 30.0)
+		check(a.unlocked.has(&"pro"), "five in a row unlocks it, across a quit between streets"))
+
+
+## Stands in for the GodotSteam singleton.
+class FakeSteam extends Object:
+	var status := 0
+	var published: Array = Achievements.LIST.keys().map(func(id: StringName) -> String: return String(id))
+	var earned: Array = []
+	var stored := 0
+
+	func steamInitEx(_app_id := 0, _embed_callbacks := false) -> Dictionary:
+		return {"status": status, "verbal": ""}
+
+	func getAchievement(id: String) -> Dictionary:
+		return {"ret": published.has(id), "achieved": earned.has(id)}
+
+	func setAchievement(id: String) -> bool:
+		earned.append(id)
+		return published.has(id)
+
+	func storeStats() -> bool:
+		stored += 1
+		return true
+
+
+## The game's own achievements show until Steam can show every one of them, then never.
+func _test_achievements_on_steam() -> void:
+	await _with_fresh_achievements(func() -> void:
+		var a := Game.achievements
+		var page_shown := func() -> bool:
+			var m := await _open_menu()
+			var on := _menu_button(m, "Achievements") != null
+			m.free()
+			return on
+		a.connect_steam()
+		check(a.in_game() and await page_shown.call(), "without Steam the main menu has an Achievements page")
+		a.unlock(&"dry")
+		var fake := FakeSteam.new()
+		Engine.register_singleton("Steam", fake)
+		fake.status = 2
+		a.connect_steam()
+		check(a.in_game(), "Steam not running: the game keeps its own")
+		fake.status = 0
+		fake.published.pop_back()
+		a.connect_steam()
+		check(a.in_game() and fake.earned.is_empty(), "achievements not all published on Steam: the game keeps its own")
+		fake.published = Achievements.LIST.keys().map(func(id: StringName) -> String: return String(id))
+		a.connect_steam()
+		check(not a.in_game() and fake.earned == ["dry"] and fake.stored == 1, "once they are, Steam gets what was already unlocked: %s" % [fake.earned])
+		check(not await page_shown.call(), "and the Achievements page is gone")
+		var before := _toasts().size()
+		a.unlock(&"pro")
+		check(fake.earned == ["dry", "pro"] and fake.stored == 2 and _toasts().size() == before, "a new unlock goes to Steam with no toast")
+		a.steam = null
+		Engine.unregister_singleton("Steam")
+		fake.free())

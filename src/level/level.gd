@@ -238,6 +238,7 @@ func _start_walk() -> void:
 	Game.resuming = false
 	player.defeated.connect(_on_defeated)
 	player.arrived.connect(_on_arrived)
+	player.splashed.connect(_on_splashed)
 
 
 func _setup_walk_camera() -> void:
@@ -545,6 +546,8 @@ func _process(delta: float) -> void:
 		_train_and_phone_hints(delta)
 		_update_gutter_streams()
 		_check_checkpoints()
+		if player.dry_spell > Tun.f("wet_max") * Achievements.PATIENT_SHARE:
+			Game.achievements.unlock(&"patient")
 	if Game.autopilot and Game.trace_path != "" and player:
 		_write_trace()
 	if Game.autopilot and player and int(_t / 10.0) != int((_t - delta) / 10.0):
@@ -794,8 +797,16 @@ var _walk_off_t := 0.0
 var _skip_walk_off := false
 
 
+## `amount` stops short when the splash finishes him, so that counts as a full one.
+func _on_splashed(amount: float) -> void:
+	if player.state == Player.State.DEFEATED or amount >= Tun.f("wet_car_splash") * Achievements.ROADKILL_SHARE:
+		Game.achievements.unlock(&"roadkill")
+
+
 func _on_defeated() -> void:
 	_cam_locked = true
+	if player.wet >= Tun.f("wet_max"):   # not when he was made, or lost his man
+		Game.achievements.unlock(&"got_wet")
 	if hud and hud.has_method("close_pause"):
 		hud.close_pause()
 	if Game.autopilot and Game._shots.is_empty():

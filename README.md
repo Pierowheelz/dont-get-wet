@@ -73,6 +73,7 @@ The voice-over plays offline and follows the Sound effects slider.
   They can rescue a bad start, but don't linger.
 - **Time counts most.** Your score is mostly how fast you reach shelter, then how dry you stayed.
   Beat your best score on a street to earn tokens for umbrella upgrades.
+- **Achievements** are listed on the title screen. Resetting your progress doesn't clear them.
 
 ## Controls
 

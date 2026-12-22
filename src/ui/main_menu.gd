@@ -111,7 +111,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--page="):
 			page = a.trim_prefix("--page=")
-	var pages := {"settings": _settings, "replay": _replay_list, "credits": _credits, "deathmatch": _deathmatch,
+	var pages := {"settings": _settings, "replay": _replay_list, "credits": _credits, "achievements": _achievements, "deathmatch": _deathmatch,
 		"join": _duel_join}
 	pages.get(page, _main_buttons).call()
 	if GraphicsCheck.should_run():
@@ -322,7 +322,14 @@ func _main_buttons() -> void:
 		_btn("Replay a street", _replay_list)
 	_btn("Local deathmatch", _duel_join)
 	_btn("Settings", _settings)
-	_btn("Credits", _credits)
+	if Game.achievements.in_game():
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 12)
+		_page.add_child(pair)
+		for b: Button in [_btn("Achievements", _achievements, &"", &"ui_confirm", pair), _btn("Credits", _credits, &"", &"ui_confirm", pair)]:
+			b.custom_minimum_size.x = (COL_W - 12.0) * 0.5
+	else:
+		_btn("Credits", _credits)
 	var quit := _btn("Quit", func() -> void: get_tree().quit(), &"", &"ui_back")
 	# The feedback button lives in the footer; down from Quit reaches it, and it wraps to the top.
 	quit.focus_neighbor_bottom = _feedback.get_path()
@@ -536,6 +543,29 @@ func _row(title: String, best: Dictionary, cb: Callable, parent: Control) -> But
 	return b
 
 
+func _achievements() -> void:
+	_clear("achievements")
+	var got := Game.achievements.unlocked
+	_page.add_child(UIStyle.label("ACHIEVEMENTS   /   %d OF %d" % [got.size(), Achievements.LIST.size()], &"HeaderSmall", 0, UIStyle.AMBER))
+	for id: StringName in Achievements.LIST:
+		var earned := got.has(id)
+		var how: String = Achievements.LIST[id][1]
+		if id == &"pro" and not earned and not Game.achievements.clean.is_empty():
+			how += " %d so far." % Game.achievements.clean.size()
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 22)
+		_page.add_child(row)
+		row.add_child(UIStyle.medal(72.0, earned))
+		var text := VBoxContainer.new()
+		text.alignment = BoxContainer.ALIGNMENT_CENTER
+		text.add_theme_constant_override("separation", -4)
+		row.add_child(text)
+		text.add_child(UIStyle.label(String(Achievements.LIST[id][0]).to_upper(), &"HeaderSmall", 36, UIStyle.CREAM if earned else UIStyle.MUTED))
+		text.add_child(UIStyle.label(how, &"MutedLabel", 22))
+	_btn("Back", _main_buttons, &"", &"ui_back").grab_focus.call_deferred()
+	_animate_page()
+
+
 func _credits() -> void:
 	_clear("credits")
 	_page.add_child(UIStyle.label("CREDITS", &"HeaderSmall", 0, UIStyle.AMBER))
@@ -667,7 +697,7 @@ func _open_dialog(title: String, text: String, ok_text: String, on_ok: Callable)
 
 
 func _confirm_reset() -> void:
-	_open_dialog("RESET PROGRESS?", "All of your progress and saved runs will be lost.",
+	_open_dialog("RESET PROGRESS?", "All of your progress and saved runs will be lost. You keep your achievements.",
 		"Reset", func() -> void:
 			Game.reset_progress()
 			_main_buttons())

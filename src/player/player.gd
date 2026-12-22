@@ -37,6 +37,8 @@ var gutter_hit := 0.0
 var exhausted := false
 var hurry := 0.0
 var drying := 0.0                  # current dry rate (for FX)
+var dry_spell := 0.0               # wetness lost since he last started drying off (0 out of a warm spot)
+var _dry_from := 0.0               # his wettest in this spell
 var sheltered := false             # head is under fixed cover (awning/balcony)
 var gutter_on_umbrella := 0.0      # 0..1 how much of a gutter stream the umbrella is catching
 var stats := {"exposure_time": 0.0, "splashes": 0, "puddles": 0, "wet_rain": 0.0, "wet_gutter": 0.0, "wet_splash": 0.0, "wet_wash": 0.0, "wet_rotor": 0.0, "wet_shower": 0.0, "wet_hit": 0.0, "dried": 0.0}
@@ -353,6 +355,8 @@ func _physics_process(delta: float) -> void:
 	drying = dry_speed(level.dry_rate(position.x, open), wet / Tun.f("wet_max"), level.dry_falloff)
 	stats["dried"] += minf(drying * delta, wet)
 	wet = clampf(wet + (gain - drying) * delta, 0.0, Tun.f("wet_max"))
+	_dry_from = maxf(_dry_from, wet) if drying > 0.0 else wet
+	dry_spell = _dry_from - wet
 	if wet >= Tun.f("wet_max"):
 		fail(_hit_cause if level.elapsed - _hit_t < HIT_BLAME_S else &"wet")
 		return

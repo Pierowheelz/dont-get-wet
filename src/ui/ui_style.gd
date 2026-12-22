@@ -93,6 +93,18 @@ static func draw_umbrella(ci: CanvasItem, c: Vector2, w: float, col: Color, open
 	ci.draw_arc(shaft_end + Vector2(-w * 0.07, 0), w * 0.07, 0.0, PI, 10, col, maxf(1.5, w * 0.05), true)
 
 
+## A round achievement badge `size` across: gold once earned, a faint outline before.
+static func medal(size: float, earned: bool) -> DrawBox:
+	var col := GOLD if earned else Color(CREAM, 0.25)
+	var box := DrawBox.new(func(ci: Control) -> void:
+		var c := ci.size * 0.5
+		var r := size * 0.5 - 2.0
+		ci.draw_circle(c, r, Color(col, 0.14))
+		ci.draw_arc(c, r, 0.0, TAU, 48, col, 3.0, true)
+		draw_umbrella(ci, c + Vector2(0.0, size * 0.04), size * 0.56, col), Vector2(size, size))
+	return box
+
+
 ## Draws a water drop centred at `c` with height `h`, filled to `fill` (0..1) with `fill_col`.
 ## `fill` fills from the bottom up; `across` fills from the left (0.5 = a half drop).
 static func draw_drop(ci: CanvasItem, c: Vector2, h: float, outline: Color, fill_col: Color, fill := 1.0, across := 1.0) -> void:

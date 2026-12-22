@@ -43,12 +43,14 @@ var resuming := false               # play_level(id, true) asked the next Level 
 var checkpoint_restarts := 0        # checkpoint resumes since the level was last started over; each costs score
 var settings := {"painterly": true, "music": 0.7, "sfx": 1.0, "narration": true, "touch_controls": false, "low_quality": false, "fullscreen": true,
 		"graphics_checked": false}   # graphics_checked: GraphicsCheck has run, or the player set Low graphics
+var achievements := Achievements.new()
 var _narrator := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
 	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(&"Master"), 0.8)
 	add_child(_narrator)
+	add_child(achievements)
 	_load_index()
 	var args := OS.get_cmdline_user_args()
 	_fps_log = args.has("--fps-log")
@@ -99,6 +101,8 @@ func _ready() -> void:
 			add_child(preload("res://src/core/perf_probe.gd").new())
 	deathmatch = args.has("--deathmatch") and current_level != ""
 	load_game()   # after args: the autopilot must never read or write the player's save
+	if not autopilot:
+		achievements.connect_steam()
 	apply_small_screen(args)
 	# Exported builds follow the setting; editor runs (screenshots, bots) stay windowed.
 	if OS.has_feature("template"):
@@ -438,6 +442,7 @@ func finish_level(id: String, wetness: float, time: float, par: float) -> Dictio
 		run.completed.append(id)
 	if id == map_pick:
 		run.current_node = id
+	achievements.street_finished(id, wet_pct, checkpoint_restarts)
 	checkpoint = {}
 	last_result = {"id": id, "score": score, "wet": wet_pct, "time": time, "par": par,
 		"grade": grade_for(score), "tokens": earned, "best": is_best, "prev_score": prev_score,
@@ -463,7 +468,8 @@ func save_game() -> void:
 	if autopilot:
 		return
 	var d := {"version": SAVE_VERSION, "settings": settings, "active": run.direction,
-		"runs": runs.values().map(func(r: Run) -> Dictionary: return r.to_dict())}
+		"runs": runs.values().map(func(r: Run) -> Dictionary: return r.to_dict()),
+		"achievements": achievements.to_dict()}
 	# Write to a temp file then swap it in, so a crash mid-write can't corrupt the save.
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -492,6 +498,7 @@ func load_game() -> void:
 		for k in settings:
 			if st.has(k) and typeof(st[k]) == typeof(settings[k]):
 				settings[k] = st[k]
+	achievements.restore(d.get("achievements"))
 	var saved: Variant = d.get("runs") if d.has("version") else _legacy_runs(d)
 	for rd: Variant in (saved if saved is Array else []):
 		var r: Run = Run.from_dict(rd, nodes, start_node) if rd is Dictionary else null
@@ -528,6 +535,7 @@ static func legacy_side(current: String, walked: Array, sides: Dictionary) -> St
 	return "left" if left > right else "right"
 
 
+## Forgets every run. Settings and achievements stay.
 func reset_progress() -> void:
 	runs = {}
 	run = Run.new("", start_node)
@@ -557,6 +565,8 @@ func _load_street(id: String, from_checkpoint: bool, duel: bool) -> void:
 	else:
 		checkpoint = {}
 		checkpoint_restarts = 0
+	if not duel:
+		achievements.street_started()
 	_building = true
 	# Closing the window mid-build must wait: shutting the engine down under the build / loader
 	# threads crashes or deadlocks it. _notification defers the quit until they finish.
