@@ -3834,29 +3834,37 @@ func _test_deathmatch() -> void:
 	Game.run = was
 
 
+## Feature captions play on the street that introduces the feature on each side of the start, every
+## time it is walked: a failed attempt or an earlier finish doesn't use them up. Other streets stay quiet.
 func _test_lessons() -> void:
 	var was := Game.run
-	Game.run = Run.new("right", Game.start_node)
 	var lv := await _street_with({})
-	lv.level_id = "neon_junction"
-	lv._on_car_approaching()
-	check(lv.hud._hint_template == "", "a later crossing doesn't repeat the headlights lesson, even on a fresh save")
-	lv.level_id = "arcade_lane"
+	for side in Run.DIRECTIONS:
+		for attempt in ["first attempt", "retry", "replay"]:
+			if attempt == "first attempt":
+				Game.run = Run.new(side, Game.start_node)
+			else:   # what a restart of the game would load
+				Game.run = Run.from_dict(JSON.parse_string(JSON.stringify(Game.run.to_dict())), Game.nodes, Game.start_node)
+			if attempt == "replay":
+				Game.run.completed = Game.branch.keys()
+			var wrong := []
+			for id: String in Game.branch:
+				if Game.branch[id] not in ["", side]:
+					continue
+				lv.level_id = id
+				lv._seen.clear()
+				for key: String in Level.INTRO_STREETS:
+					lv.hud._hint_template = ""
+					lv.teach_once(key, "Lesson.")
+					if (lv.hud._hint_template == "Lesson.") != (id in Level.INTRO_STREETS[key]):
+						wrong.append("%s:%s" % [id, key])
+			check(wrong.is_empty(), "%s, %s: each feature is captioned on its introductory street only, wrong %s" % [side, attempt, wrong])
+	lv.level_id = "atomic_avenue"
 	lv._seen.clear()
-	lv._on_car_approaching()
-	check(lv.hud._hint_template.begins_with("Headlights"), "Arcade Lane teaches the first crossing on the right")
+	lv.teach_once("courier", "Once.")
 	lv.hud._hint_template = ""
-	lv._on_car_approaching()
-	check(lv.hud._hint_template == "", "no second warning on the same street")
-	Game.run = Run.from_dict(Game.run.to_dict(), Game.nodes, Game.start_node)
-	lv._seen.clear()
-	lv._on_car_approaching()
-	check(lv.hud._hint_template == "", "restarting after a save keeps the lesson spent")
-	Game.run = Run.new("left", Game.start_node)
-	lv.level_id = "mill_road"
-	lv._seen.clear()
-	lv._on_car_approaching()
-	check(lv.hud._hint_template.begins_with("Headlights"), "Mill Road teaches it independently on the left")
+	lv.teach_once("courier", "Once.")
+	check(lv.hud._hint_template == "", "a feature is captioned once per attempt")
 	Game.run = was
 	await _drop_street(lv)
 
