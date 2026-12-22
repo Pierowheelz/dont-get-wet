@@ -9,6 +9,13 @@ const STRIP_Y := 88.0
 const STRIP_SPAN := 150.0      # m of street the strip covers, round the middle; anyone further out sits at its end
 const STORM_WARN_S := 20       # s before the storm its countdown turns amber
 
+const PANEL_H := 130.0
+const DRAWER_H := 52.0         # how much further a player's panel pulls down to show their upgrades...
+const DRAWER_S := 3.0          # ...for this long after they take a parcel
+const DRAWER_SLIDE_S := 0.25
+var _gained: Array[StringName] = [&"", &""]   # by duel_slot: the upgrade each player took last,
+var _show_s := [0.0, 0.0]                     # s their upgrades stay down for,
+var _drawer := [0.0, 0.0]                     # and how far down they are, 0..1
 var _round := Game.duel_match.round_number()
 var _pick: DuelPick            # the loser choosing an upgrade between rounds, or null
 
@@ -18,6 +25,9 @@ func _ready() -> void:
 	_meters = DrawBox.new(_draw_duel, Vector2.ZERO, true)
 	_meters.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_meters)
+	level.parcels.taken.connect(func(by: Player, u: StringName) -> void:
+		_gained[by.duel_slot] = u
+		_show_s[by.duel_slot] = DRAWER_S)
 	# Either controller matters, even if the other one sent the most recent input.
 	Input.joy_connection_changed.connect(_pad_changed)
 
@@ -29,6 +39,10 @@ func _pad_changed(_device: int, connected: bool) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if not get_tree().paused:
+		for i in 2:
+			_show_s[i] -= delta
+			_drawer[i] = move_toward(_drawer[i], 1.0 if _show_s[i] > 0.0 else 0.0, delta / DRAWER_SLIDE_S)
 	if (not level.finished or _pick) and not Game._building and Input.is_action_just_pressed(&"pause"):
 		_toggle_pause()
 
@@ -78,7 +92,12 @@ func _draw_player(ci: Control, p: Player, x: float, tag: Vector2) -> void:
 	var shadow := Color(0, 0, 0, 0.8)
 	var wet := p.wet / p.wet_max()
 	var wet_color := color.lerp(C_BAD, 0.6 + 0.35 * sin(_t * 9.0)) if wet >= 0.8 else color
-	_rounded(ci, Rect2(x - 18, 24, 456, 130), 8, Color(UIStyle.INK, 0.76))
+	var down := smoothstep(0.0, 1.0, _drawer[p.duel_slot])
+	var panel := Rect2(x - 18, 24, 456, PANEL_H + DRAWER_H * down)
+	_rounded(ci, panel, 8, Color(UIStyle.INK, 0.76))
+	if down > 0.5:
+		for i in Run.UPGRADES.size():
+			_draw_tier(ci, p, Run.UPGRADES[i], Vector2(x + i * 86, panel.end.y - 28), color, down * 2.0 - 1.0)
 	_caption(ci, Vector2(x, 80), name_tag, UIStyle.F_TITLE, 58, color, shadow)
 	UIStyle.draw_drop(ci, Vector2(x + 23, 116), 38, C_TEXT, wet_color, wet)
 	x += 68
@@ -97,6 +116,16 @@ func _draw_player(ci: Control, p: Player, x: float, tag: Vector2) -> void:
 	_rounded(ci, Rect2(tag.x - 29, tag.y, 58, 38), 6, UIStyle.INK)
 	ci.draw_colored_polygon(PackedVector2Array([tag + Vector2(-8, 0), tag + Vector2(0, -9), tag + Vector2(8, 0)]), color)
 	ci.draw_string(UIStyle.F_BOLD, tag + Vector2(-29, 28), name_tag, HORIZONTAL_ALIGNMENT_CENTER, 58, 26, color)
+
+
+## One upgrade in a player's pulled-down panel: its name over a pip for each tier. The one just gained flashes.
+func _draw_tier(ci: Control, p: Player, u: StringName, at: Vector2, color: Color, alpha: float) -> void:
+	var tier := p.tier(u)
+	var lit := UIStyle.GOLD if u == _gained[p.duel_slot] and sin(_t * 16.0) > 0.0 else color
+	_caption(ci, at, DuelParcels.label(u), UIStyle.F_COND, 18, Color(lit, alpha) if tier > 0 else Color(UIStyle.MUTED, UIStyle.MUTED.a * alpha),
+		Color(0, 0, 0, 0.8 * alpha))
+	for i in DuelParcels.TIER_MAX:
+		ci.draw_rect(Rect2(at + Vector2(i * 22, 8), Vector2(18, 6)), Color(lit, alpha) if i < tier else Color(1, 1, 1, 0.14 * alpha))
 
 
 func _toggle_pause() -> void:

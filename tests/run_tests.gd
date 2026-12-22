@@ -3816,7 +3816,10 @@ func _test_deathmatch() -> void:
 	q.set_physics_process(true)
 	_key(KEY_E, true)
 	_key(KEY_F, true)
-	await _frames(60)   # the first shot leaves as the shaft levels and can sail over; the next lands
+	for i in 60:   # the first shot leaves as the shaft levels and can sail over; three that land would end the round
+		if q.stats.wet_hit > 0.0:
+			break
+		await _frames(1)
 	_key(KEY_F, false)
 	check(q.stats.wet_hit > 0.0 and p.stats.wet_hit == 0.0, "a shot wets the opponent and spares its shooter")
 	await _frames(30)
@@ -3988,6 +3991,10 @@ func _test_parcels(lv: Level) -> void:
 	p.position.x = x
 	await _frames(2)
 	check(p.tier(u) == 1 and q.tier(u) == 0 and not dp.lying.has(u), "walking over a parcel upgrades that player only: " + u)
+	await _frames(30)
+	check(lv.hud._drawer == [1.0, 0.0], "and pulls down that player's upgrades only: %s" % [lv.hud._drawer])
+	await _frames(int(lv.hud.DRAWER_S * 60.0) + 10)
+	check(lv.hud._drawer == [0.0, 0.0], "which go back up a few seconds later: %s" % [lv.hud._drawer])
 	# Out of reach of everything, the street fills back up to its limit and no further.
 	p.position.x = 1.0
 	q.position.x = lv.end_x - 1.0
