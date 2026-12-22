@@ -353,6 +353,7 @@ func _sun(x: float, w: float) -> void:
 	patch.material_override = pmat
 	patch.position = Vector3(cx, 0.01, 1.7)
 	root.add_child(patch)
+	level.sun_breaks.append([sl, sl.light_energy, [shaft, patch]])
 
 
 func _shaft_texture() -> GradientTexture2D:

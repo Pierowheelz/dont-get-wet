@@ -1,13 +1,15 @@
 class_name DuelParcels
 extends Node3D
-## The upgrades of a local deathmatch: parcels lying about the street, out in the rain where there is any nearby, each marked with the umbrella
-## upgrade inside. The first player to walk over one gains a tier of it for the rest of the match
-## (Player.tiers). Three lie between the players at the start: one on each player's way in and one in
-## the middle to fight over. After that one lands every duel_parcel_every_s, while there are fewer
-## than duel_parcels_max, somewhere between the players and nearer whoever is wetter.
+## The upgrades of a local deathmatch round: parcels lying about the street, out in the rain where there
+## is any nearby, each marked with the umbrella upgrade inside. The first player to walk over one gains
+## a tier of it for the rest of the round (Player.tiers). Three lie between the players at the start: one
+## on each player's way in and one in the middle to fight over. After that one lands every
+## duel_parcel_every_s, while there are fewer than duel_parcels_max, somewhere between the players and
+## nearer whoever is wetter.
 
 signal taken(by: Player, upgrade: StringName)
 
+const MapScreen := preload("res://src/ui/map_screen.gd")
 const START_AT := [0.25, 0.5, 0.75]   # shares of the way from P1's start to P2's
 const TIER_MAX := 3
 const REACH := 0.45            # m from a parcel at which a player picks it up
@@ -29,6 +31,11 @@ var _next := 0.0
 ## An upgrade's one-word name on the parcels, the players' panels and the menu.
 static func label(u: StringName) -> String:
 	return String(u).to_upper()
+
+
+## What an upgrade does for a duellist, on the menu and the pick between rounds.
+static func effect(u: StringName) -> String:
+	return "Tires you less. Holds firm when shot." if u == &"sturdy" else MapScreen.UPGRADE_INFO[u][1]
 
 
 func _ready() -> void:

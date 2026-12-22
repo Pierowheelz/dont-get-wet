@@ -17,6 +17,7 @@ var gun_unlocked := false           # some run has earned the umbrella shot; ope
 var run: Run                        # the active run; a fresh unsaved one when there are no runs
 var current_level := ""             # level being played
 var deathmatch := false             # local match, independent of the active run
+var duel_match := DuelMatch.new()   # the deathmatch being played: its score and kept upgrades
 var pick_duel_street := false       # return directly to the street picker after a match
 var map_pick := ""                  # street last picked on the map; only finishing that one moves the run there
 var save_path := "user://save.json"
@@ -561,8 +562,17 @@ func play_level(id: String, from_checkpoint := false) -> void:
 	_load_street(id, from_checkpoint, false)
 
 
+## Starts a new deathmatch on a street.
 func play_deathmatch(id: String) -> void:
+	if _building:
+		return
+	duel_match = DuelMatch.new()
 	_load_street(id, false, true)
+
+
+## The match's next round, or this one over again.
+func play_round() -> void:
+	_load_street(current_level, false, true)
 
 
 func _load_street(id: String, from_checkpoint: bool, duel: bool) -> void:
@@ -692,7 +702,9 @@ func _show_loading(id: String) -> float:
 	var node: Dictionary = nodes.get(id, {})
 	var street := String(node.get("name", ""))
 	(_loading.get_node("ColorRect/Label") as Label).text = ("Walking to %s…" % street) if street != "" else "Loading…"
-	var caption := "First to 100% wet loses." if deathmatch else String(node.get("load", ""))
+	if deathmatch and duel_match.round_number() > 1:
+		(_loading.get_node("ColorRect/Label") as Label).text = "%s   /   Round %d" % [street, duel_match.round_number()]
+	var caption := duel_match.caption() if deathmatch else String(node.get("load", ""))
 	(_loading.get_node("ColorRect/Line") as Label).text = caption
 	_loading.visible = true
 	_narrator.stop()

@@ -14,6 +14,7 @@ extends Node3D
 ##   b.done.connect(func(landed: int, stopped: int) -> void: b.given_to(body) ...)
 
 signal done(landed: int, stopped: int)
+signal blocked(body: WetBody, share: float)   # once per canopy that stopped any of it, `share` of the burst, as the last of them hits
 
 const GRAVITY := 9.8
 const BODY_R := 0.2           # the walker as a capsule round his line, from his knees (no umbrella can
@@ -21,6 +22,7 @@ const BODY_LOW := 0.55        # cover his shins, so droplets there don't count).
 const BODY_TOP := 1.75        # ...to the top of his head
 const NEAR := 1.6             # within this of him (x and z) a droplet is checked each step
 const LIFE := 2.5
+const BLOCKED_S := 0.08       # s without another droplet on a canopy before the burst counts as past it
 const SPENT_KEEP := 0.2       # share of its speed along the street a spent droplet keeps
 const STREAK_S := 0.03         # s of flight a droplet's streak covers
 const STREAK_MAX := 5.0        # at most this many droplet widths long
@@ -41,7 +43,7 @@ var stopped := 0              # droplets a body's canopy stopped
 var stopped_cover := 0        # droplets an awning or other lot cover stopped
 var wet_given := 0.0
 var _targets: Array = []      # WetBody
-var _hits := {}               # WetBody -> {soak: {sample index: droplets}, landed, stopped, given}
+var _hits := {}               # WetBody -> {soak: {sample index: droplets}, landed, stopped, stopped_t, told, given}
 var size := 0.09
 var trail := 0                # ghost copies behind each droplet, so a fast one reads as a streak
 var trail_dt := 0.014
@@ -182,6 +184,11 @@ func _physics_process(delta: float) -> void:
 			body.soak(wet - r["given"], cause)
 			wet_given += wet - r["given"]
 			r["given"] = wet
+	for body: WetBody in _hits:
+		var r: Dictionary = _hits[body]
+		if r["stopped"] > 0 and not r["told"] and (_live == 0 or _t - r["stopped_t"] >= BLOCKED_S):
+			r["told"] = true
+			blocked.emit(body, float(r["stopped"]) / _pos.size())
 	_draw()
 	if _live == 0:
 		set_physics_process(false)
@@ -216,7 +223,9 @@ func _meet(i: int, a: Vector3, b: Vector3, space: PhysicsDirectSpaceState3D, got
 				break
 		if holder:
 			stopped += 1
-			_record(holder)["stopped"] += 1
+			var r := _record(holder)
+			r["stopped"] += 1
+			r["stopped_t"] = _t
 			if holder is Player and holder.gun.armed:
 				var water := _water_per_drop
 				if cause == &"shot":
@@ -245,7 +254,7 @@ func _meet(i: int, a: Vector3, b: Vector3, space: PhysicsDirectSpaceState3D, got
 
 func _record(body: WetBody) -> Dictionary:
 	if not _hits.has(body):
-		_hits[body] = {"soak": {}, "landed": 0, "stopped": 0, "given": 0.0}
+		_hits[body] = {"soak": {}, "landed": 0, "stopped": 0, "stopped_t": 0.0, "told": false, "given": 0.0}
 	return _hits[body]
 
 

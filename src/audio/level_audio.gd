@@ -233,6 +233,7 @@ func _process(delta: float) -> void:
 		wet = maxf(wet, other.wet)
 		sheltered = sheltered and other.sheltered
 		_umbrella_sound(other, 1)
+	wind = maxf(wind, level.storm * 0.6)
 	var heavy := clampf((inten - 0.8) / 0.5, 0.0, 1.0)
 	var under_umbrella := pl.umbrella.open > 0.3 and (not other or other.umbrella.open > 0.3)
 	# Open-rain bed: always present, muffled when sheltered / under the umbrella.

@@ -4,7 +4,6 @@ extends Control
 const Backdrop := preload("res://src/ui/menu_backdrop.gd")
 const Drips := preload("res://src/ui/title_drips.gd")
 const PostFX := preload("res://src/fx/post_fx.gd")
-const MapScreen := preload("res://src/ui/map_screen.gd")
 const LEFT := 132.0
 const COL_W := 560.0
 const MAIN_Y := 490.0
@@ -461,8 +460,8 @@ func _deathmatch() -> void:
 	var guide := VBoxContainer.new()
 	guide.add_theme_constant_override("separation", 12)
 	card.add_child(guide)
-	guide.add_child(UIStyle.label("FIRST TO 100% WET LOSES", &"HeaderSmall"))
-	guide.add_child(UIStyle.label("Open your umbrella in the rain to refill.\nStand under cover to dry off.\nWalk over a parcel to take its upgrade.", &"BodyLabel", 24))
+	guide.add_child(UIStyle.label("BEST OF FIVE ROUNDS. 100% WET LOSES ONE.", &"HeaderSmall"))
+	guide.add_child(UIStyle.label("Open your umbrella in the rain to refill.\nStand under cover to dry off.\nWalk over a parcel to take its upgrade for the round.\nLose a round and you pick an upgrade to keep.\nAfter two minutes a storm rises: cover leaks and nothing dries.", &"BodyLabel", 24))
 	guide.add_child(HSeparator.new())
 	var parcels := GridContainer.new()
 	parcels.columns = 2
@@ -470,7 +469,7 @@ func _deathmatch() -> void:
 	guide.add_child(parcels)
 	for u: StringName in Run.UPGRADES:
 		parcels.add_child(UIStyle.label(DuelParcels.label(u), &"BodyLabel", 24, UIStyle.AMBER))
-		parcels.add_child(UIStyle.label(MapScreen.UPGRADE_INFO[u][1], &"BodyLabel", 24))
+		parcels.add_child(UIStyle.label(DuelParcels.effect(u), &"BodyLabel", 24))
 	guide.add_child(HSeparator.new())
 	var keys := GridContainer.new()
 	keys.columns = 4

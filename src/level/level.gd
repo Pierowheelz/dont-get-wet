@@ -41,6 +41,8 @@ var deathmatch := false
 var player2: Player
 var duel_camera: DuelCamera
 var parcels: DuelParcels        # the upgrades lying about a deathmatch street, or null
+var storm := 0.0               # 0..1 how far a deathmatch round's storm has risen: heavier rain, leaking cover, nothing dries
+var sun_breaks: Array = []     # [SpotLight3D, its energy, [the shaft and dry patch meshes]] of every sun break
 var camera: Camera3D
 var rain_fx: RainFX
 var hud: Node
@@ -203,6 +205,7 @@ func _duelist(slot: int, x: float) -> Player:
 	p.name = "Player%d" % (slot + 1)
 	p.level = self
 	p.duel_slot = slot
+	p.tiers = Game.duel_match.kept[slot].duplicate()
 	p.position = Vector3(x, ground_y(x), Tun.f("player_z"))
 	add_child(p)
 	return p
@@ -387,13 +390,13 @@ func _curve(curve: Array, x: float) -> float:
 
 
 func rain_intensity_raw(x: float) -> float:
-	return _curve(_rain_curve, x)
+	return _curve(_rain_curve, x) * lerpf(1.0, Tun.f("duel_storm_rain"), storm)
 
 
 func rain_intensity(x: float) -> float:
 	for z in sun_zones:
 		if x > z[0] and x < z[1]:
-			return 0.0
+			return rain_intensity_raw(x) * storm   # the storm clouds it over
 	return rain_intensity_raw(x)
 
 
@@ -426,7 +429,7 @@ func dry_rate(x: float, umbrella_open: float) -> float:
 	for z in dry_zones:
 		if x > z[0] and x < z[1]:
 			r += z[2] * (1.0 - umbrella_open if z[3] else 1.0)
-	return r
+	return r * (1.0 - storm)
 
 
 ## Whether world x on lane z is inside the frame (with `margin` to spare). The frame is taken as at
@@ -509,6 +512,15 @@ func progress() -> float:
 
 # --- loop -----------------------------------------------------------------------------------
 
+## Raises a deathmatch round's storm on time.
+func _raise_storm() -> void:
+	storm = clampf((elapsed - Tun.f("duel_storm_at_s")) / Tun.f("duel_storm_rise_s"), 0.0, 1.0)
+	for s: Array in sun_breaks:
+		s[0].light_energy = s[1] * (1.0 - storm)
+		for mesh: GeometryInstance3D in s[2]:
+			mesh.transparency = storm
+
+
 ## Last physics task of a duel. A shot can fill the meter after Player's own wetness step.
 func _physics_process(_delta: float) -> void:
 	if finished:
@@ -519,17 +531,21 @@ func _physics_process(_delta: float) -> void:
 		return
 	finished = true
 	get_tree().paused = true
-	hud.show_winner(0 if out1 and out2 else (2 if out1 else 1))
+	var winner := -1 if out1 and out2 else int(out1)
+	if winner >= 0:
+		Game.duel_match.wins[winner] += 1
+	hud.show_round(winner)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	if deathmatch:
 		elapsed += delta
+		_raise_storm()
 		duel_camera.update_view(delta)
 		_update_gutter_streams()
 		if Input.is_action_just_pressed(&"restart"):
-			Game.play_deathmatch(level_id)
+			Game.play_round()
 		return
 	if player and player.state != Player.State.DEFEATED and player.state != Player.State.DONE and not finished:
 		elapsed += delta

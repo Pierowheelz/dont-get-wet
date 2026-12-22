@@ -20,6 +20,7 @@ uniform float player_plane_z = 1.6;
 uniform float sky_y = 3.6;              // Player.RAIN_SKY_Y
 uniform float splash_fraction = 0.25;
 uniform float tree_leak = 0.15;         // share of the drops that fall through a tree's crown
+uniform float cover_leak = 0.0;         // share that a deathmatch storm drives in under cover (Level.storm)
 uniform sampler2D cover_map : filter_nearest, repeat_disable;
 uniform vec4 cover_rect = vec4(0.0, -2.0, 100.0, 16.0);   // x0, z0, size_x, size_z (metres)
 uniform vec4 umbrella = vec4(0.0, -100.0, 0.0, 0.0);      // canopy centre xyz, radius (0 = closed)
@@ -53,7 +54,8 @@ void process() {
 	vec3 cm = (cuv.x >= 0.0 && cuv.x <= 1.0 && cuv.y >= 0.0 && cuv.y <= 1.0) ? texture(cover_map, cuv).rgb : vec3(-0.16, 0.0, -0.16);
 	bool hit = pos.y < cm.b;
 	// Thin shell: only stops drops just below its surface (i.e. ones that fell onto it this step).
-	if (cm.g > 0.5 && cm.g < 1.5 && pos.y < cm.r && pos.y > cm.r - 0.3) hit = true;
+	bool leaks = CUSTOM.y < cover_leak;
+	if (cm.g > 0.5 && cm.g < 1.5 && pos.y < cm.r && pos.y > cm.r - 0.3 && !leaks) hit = true;
 	if (umbrella.w > 0.05) {
 		vec2 d = pos.xz - umbrella.xz;
 		if (dot(d, d) < umbrella.w * umbrella.w && pos.y < umbrella.y + 0.12 && pos.y > umbrella.y - 0.35) hit = true;
@@ -61,10 +63,10 @@ void process() {
 	// Inside a skyway (COVER_VOLUME): splash on its roof, gone (no splash) inside the glass.
 	bool volume = cm.g > 2.5 && cm.g < 3.5;
 	if (volume && pos.y < cm.r && pos.y > cm.r - 0.3) hit = true;
-	bool dead = hit || (cm.g > 1.5 && cm.g < 2.5 && pos.y < cm.r);   // under a deck: gone, no splash
+	bool dead = hit || (cm.g > 1.5 && cm.g < 2.5 && pos.y < cm.r && !leaks);   // under a deck: gone, no splash
 	if (volume && pos.y < cm.r && pos.y > volume_floor) dead = true;
 	// A tree's crown (COVER_TREE): most drops end in the leaves; the rest fall on to the ground.
-	if (cm.g > 3.5 && cm.g < 4.5 && pos.y < cm.r && CUSTOM.y >= tree_leak) dead = true;
+	if (cm.g > 3.5 && cm.g < 4.5 && pos.y < cm.r && CUSTOM.y >= tree_leak && !leaks) dead = true;
 	// Sun test, matching Player._rain_exposure: a drop reads as falling on whatever it covers on
 	// screen, so move it along its camera ray into the player's plane, then follow its fall line to
 	// sky_y, where gameplay decides whether that spot is rained on. Testing raw world x instead

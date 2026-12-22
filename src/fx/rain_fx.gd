@@ -212,6 +212,9 @@ func _process(_delta: float) -> void:
 		m.set_shader_parameter("fall_dir", dir)
 		m.set_shader_parameter("intensity", inten)
 		m.set_shader_parameter("cam_pos", camera.global_position)
+		m.set_shader_parameter("cover_leak", level.storm * Tun.f("duel_storm_leak"))
+		if level.storm >= 0.5:
+			m.set_shader_parameter("sun_zone_count", 0)
 	var w: float = level.wind(cx)
 	_debris.amount_ratio = clampf((absf(w) - 0.12) * 1.6, 0.0, 1.0)
 	_debris.emitting = absf(w) > 0.12

@@ -8,14 +8,10 @@ extends VBoxContainer
 signal started
 signal cancelled
 
-const STICK_PUSH := 0.6          # a left stick pushed this far sideways is one move, until it's let go
-const COLORS := [UIStyle.RAIN, UIStyle.AMBER]
-
 var sound: UISound
 var seats: Array[int] = [DuelInput.AUTO, DuelInput.AUTO]
 var _cards: Array[Label] = []
 var _status: Label
-var _stick := {}                 # pad -> -1 / 0 / +1, the side its stick is held to
 
 
 func _ready() -> void:
@@ -35,7 +31,7 @@ func _ready() -> void:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 14)
 		card.add_child(box)
-		box.add_child(UIStyle.label("PLAYER %d" % (i + 1), &"HeaderSmall", 0, COLORS[i]))
+		box.add_child(UIStyle.label("PLAYER %d" % (i + 1), &"HeaderSmall", 0, DuelInput.COLORS[i]))
 		var who := UIStyle.label("", &"BodyLabel", 26)
 		box.add_child(who)
 		_cards.append(who)
@@ -49,17 +45,6 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	var press := DuelInput.join_event(event)
-	var m := event as InputEventJoypadMotion
-	if m and m.axis == JOY_AXIS_LEFT_X:
-		var held: int = _stick.get(m.device, 0)
-		var side := held
-		if absf(m.axis_value) >= STICK_PUSH:
-			side = 1 if m.axis_value > 0.0 else -1
-		elif absf(m.axis_value) < STICK_PUSH * 0.5:
-			side = 0
-		if side != held and side != 0:
-			press = [m.device, &"left" if side < 0 else &"right"]
-		_stick[m.device] = side
 	if press.is_empty():
 		if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause"):
 			get_viewport().set_input_as_handled()

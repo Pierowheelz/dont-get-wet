@@ -26,6 +26,7 @@ const TIP := 0.09              # m past the end of the shaft the water leaves
 const HOLD_S := 0.6            # s the furled shaft stays up after a shot
 const STREAM_SHARE := 0.5      # how much of a stream the canopy must catch to refill from it
 const RECOIL_S := 0.22
+const SHOVE_FULL := 0.6        # share of a shot a duellist's canopy must stop to take its whole shove
 
 var player: Player
 var armed := false
@@ -157,10 +158,20 @@ func fire() -> DropletBurst:
 		for body: WetBody in WetBody.of_level(player.level):
 			if body is NpcBody and body.wet >= body.wet_max() and burst.given_to(body) > 0.0:
 				Game.achievements.unlock(&"armed"))
+	burst.blocked.connect(func(body: WetBody, share: float) -> void:
+		if body is Player:
+			_shove(body, minf(share / SHOVE_FULL, 1.0), side))
 	_sound("car_splash", -6.0, 2.6)
 	_sound("puddle_splash", -2.0, 1.9)
 	fired.emit(burst)
 	return burst
+
+
+## A duellist's canopy has stopped a shot flying toward `side`: it is knocked back the way the shot was
+## going, less with Sturdy Frame, and leaves a gap for a quick second shot.
+func _shove(p: Player, amount: float, side: float) -> void:
+	p.jet_shove(Game.jet_shove_mult(p.tier(&"sturdy")) * amount, side * p.facing * Tun.f("duel_shot_shove"))
+	_sound("puddle_splash", -3.0, 1.3)
 
 
 ## Launch velocity of the centre droplet: SPEED along the street toward `side`, on the low arc that

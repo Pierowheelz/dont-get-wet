@@ -14,6 +14,7 @@ class TestStreet extends Node3D:
 	var elapsed := 0.0
 	var finished := false
 	var rain := 1.0
+	var storm := 0.0
 	var gutters := []
 	var puddles := []
 	var tree_spans := []
@@ -224,6 +225,8 @@ func _run() -> void:
 	check(p1.wet > 0.0 and is_equal_approx(p1.wet, p2.wet), "furled in the rain, both get wet alike: %.2f, %.2f" % [p1.wet, p2.wet])
 
 	await _test_rules(tun)
+	await _test_shove()
+	await _test_storm(tun)
 
 	street.queue_free()
 	await _frames(2)
@@ -258,6 +261,41 @@ func _test_rules(tun: Node) -> void:
 	check(absf(s0 - p1.stamina - 0.4 * tun.f("stamina_drain_run")) < 0.1, "running costs 60%% less: %.2f a second" % (s0 - p1.stamina))
 
 	await _new_street(10.0, 20.0)
+	await _roof_over_p1()
+	for start: float in [40.0, 8.0]:
+		p1.wet = start
+		await _frames(60)
+		check(absf(start - p1.wet - 0.5) < 0.02, "under cover he dries 0.5 a second from %.0f wet: %.2f" % [start, start - p1.wet])
+
+
+## P1 fires twice, a cadence apart, at P2's canopy held toward him: the first shot is blocked and knocks it
+## back, so the second gets through, unless P2's frame is sturdy.
+func _test_shove() -> void:
+	for tier: int in [0, 1, 3]:
+		await _new_street(10.0, 13.0)
+		street.rain = 0.0
+		p2.tiers[&"sturdy"] = tier
+		for k in [KEY_E, KEY_I, KEY_J]:
+			_key(k, true)
+		await _frames(150)
+		var wet := []
+		for i in 2:
+			var burst: Node = p1.gun.fire()
+			await _frames(21)
+			wet.append(burst.given_to(p2))
+		for k in [KEY_E, KEY_I, KEY_J]:
+			_key(k, false)
+		check(wet[0] < 12.0,   # a stray droplet or two can slip round it
+			 "a canopy held toward the shot blocks it at sturdy %d: %.1f wet" % [tier, wet[0]])
+		if tier == 0:
+			check(wet[1] >= 8.0, "but is knocked back, so a quick second shot gets through: %.1f wet" % wet[1])
+		else:
+			check(wet[1] < 12.0, "and holds against a quick second one: %.1f wet" % wet[1])
+		await _frames(45)
+		check(p2.jet_kick == 0.0, "it is back up within a second")
+
+
+func _roof_over_p1() -> void:
 	var roof := StaticBody3D.new()
 	roof.collision_layer = 1 << 1
 	var col := CollisionShape3D.new()
@@ -267,10 +305,35 @@ func _test_rules(tun: Node) -> void:
 	roof.position = Vector3(10.0, 3.0, p1.position.z)
 	street.add_child(roof)
 	await _frames(3)
-	for start: float in [40.0, 8.0]:
-		p1.wet = start
-		await _frames(60)
-		check(absf(start - p1.wet - 0.5) < 0.02, "under cover he dries 0.5 a second from %.0f wet: %.2f" % [start, start - p1.wet])
+
+
+## At the storm's height nobody waits it out: not under cover, nor under cover and an umbrella by turns.
+func _test_storm(tun: Node) -> void:
+	await _new_street(10.0, 20.0)
+	await _roof_over_p1()
+	street.rain = tun.f("duel_storm_rain")
+	await _frames(60)
+	check(p1.wet == 0.0, "before the storm, cover keeps heavy rain off")
+	street.storm = 1.0
+	p1.wet = 10.0
+	await _frames(60)
+	var rate: float = p1.wet - 10.0
+	check(rate > 3.0 and rate < 0.5 * street.rain * tun.f("wet_rain_rate"), "in it, rain drives in under cover: %.1f a second" % rate)
+	p1.wet = 0.0
+	p1.stamina = 100.0
+	var t := 0
+	var up := true
+	while p1.state != p1.State.DEFEATED and t < 300 * 60:
+		if t % 30 == 0:
+			if p1.stamina < 5.0 or p1.exhausted:
+				up = false
+			elif p1.stamina > 95.0:
+				up = true
+			_key(KEY_SPACE, up)
+		await physics_frame
+		t += 1
+	_key(KEY_SPACE, false)
+	check(t < 180 * 60, "resting between spells under the umbrella there, he is soaked in %d s" % (t / 60))
 
 
 ## [P1's canopy lean toward +X, P2's toward -X]: each walker's lean ahead, as he faces.

@@ -26,6 +26,7 @@ class RainAdapter extends Node:
 	## Minimal stand-in for Level's weather queries, as used by RainFX.
 	var sun_zones: Array = []
 	var intensity := 0.85
+	var storm := 0.0
 	var builder: LevelBuilder
 	var player: Node = null
 

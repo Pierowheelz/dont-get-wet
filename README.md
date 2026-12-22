@@ -98,9 +98,13 @@ under cover where the street has any, and about 30 seconds' walk from meeting. C
 share one view, and walk apart to split it again. If you cross, the leftmost player
 gets the left half when the screen splits again.
 
-**First to 100% wet loses.** Both umbrellas have a water gun, and a clean hit is worth 40%. Aim with
+**Best of five.** The first to 100% wet loses the round, and the first to win three rounds wins the
+match. Lose a round and you pick an upgrade to keep for the rest of the match.
+
+**The water gun.** Both umbrellas have a water gun, and a clean hit is worth 40%. Aim with
 the umbrella closed and fire at close range. Hold it open in the rain to refill, or stand under a
-gutter for a faster refill. Blocking a shot or catching a train’s spray also tops it up.
+gutter for a faster refill. Blocking a shot or catching a train’s spray also tops it up, but a blocked
+shot knocks the umbrella back for a moment and a quick second one can get through. Sturdy resists it.
 Rain and passing trains can soak either player. Traffic and scripted encounters
 sit this one out.
 
@@ -108,10 +112,13 @@ sit this one out.
 on it, up to three tiers of each: sturdy (tires you less), wide (covers more), light (opens faster),
 barrel (longer range) or pressure (harder hits). Three lie between you at the start, and a new one
 lands in the rain every 15 seconds or so, nearer whoever is wetter. The strip at the top of the
-screen shows where they are. Upgrades last for one match, and matches leave your runs alone.
+screen shows where they are. Upgrades from parcels last for one round, and matches leave your runs alone.
 
 **Stamina and drying.** Holding the umbrella up tires you even when you stand still, so you can't wait
 under it for long. Running costs much less than it does on a run. Standing under cover dries you slowly.
+
+**The storm.** Two minutes into a round a storm rises. The rain gets heavier, clouds cover the sun, rain
+drives in under cover and nothing dries you any more. Finish it before the weather does.
 
 | Action | Gamepad | Left keys | Right keys |
 |---|---|---|---|
@@ -121,7 +128,7 @@ under it for long. Running costs much less than it does on a run. Standing under
 | Hurry while moving | LT | Shift | K |
 | Fire | RB | F | O |
 
-Use Start or Esc to pause, restart, change streets, or leave the match.
+Use Start or Esc to pause, restart the match, change streets, or leave the match.
 
 ## Credits
 

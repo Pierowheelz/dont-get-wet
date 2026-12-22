@@ -44,9 +44,10 @@ var gutter_on_umbrella := 0.0      # 0..1 how much of a gutter stream the umbrel
 var stats := {"exposure_time": 0.0, "splashes": 0, "puddles": 0, "wet_rain": 0.0, "wet_gutter": 0.0, "wet_splash": 0.0, "wet_wash": 0.0, "wet_rotor": 0.0, "wet_shower": 0.0, "wet_hit": 0.0, "dried": 0.0,
 	"exhaustions": 0}
 var fail_cause := &"wet"         # what ended the attempt (HUD.FAIL_TITLES): wet, shot, lost, made, car
-var jet_kick := 0.0                # 0..1: a blocked jet has knocked the canopy aside (WaterJet); decays
+var jet_kick := 0.0                # 0..1: a blocked jet or shot has knocked the canopy aside (jet_shove); decays
+var _jet_tilt := JET_KICK_TILT     # rad that a full one tips it: + forward, - back
 const JET_KICK_S := 0.7            # a full shove takes this long to recover from
-const JET_KICK_TILT := 0.6         # rad the canopy is knocked forward by a full shove
+const JET_KICK_TILT := 0.6         # rad the canopy is knocked over by a full shove
 const JET_KICK_DROOP := 0.7        # and how far it sags (as when exhausted)
 var gust_kick := 0.0               # rad a squall's gust is shoving the open canopy over (+ ahead)
 var gust_droop := 0.0              # and how far it is bending it (as when exhausted)
@@ -375,7 +376,7 @@ func _physics_process(delta: float) -> void:
 	_check_puddles()
 	drying = dry_speed(level.dry_rate(position.x, open), wet / Tun.f("wet_max"), level.dry_falloff)
 	if sheltered and gain <= 0.0:
-		drying = maxf(drying, rule("dry_cover_rate"))   # steady, however wet he is
+		drying = maxf(drying, rule("dry_cover_rate") * (1.0 - level.storm))   # steady, however wet he is
 	if wet >= Tun.f("wet_max"):
 		drying = 0.0   # already soaked by a shot or splash since the last step: too late to dry
 	stats["dried"] += minf(drying * delta, wet)
@@ -459,7 +460,7 @@ func _process(delta: float) -> void:
 	visual.set_stopped(state == State.STOPPED or (state == State.DONE))
 	if visual.has_method("set_winded"):
 		visual.set_winded(1.0 - stamina / Tun.f("stamina_max"))
-	var kick := jet_kick * JET_KICK_TILT - gun.recoil * RECOIL_TILT * gun.aim_sign() + gust_kick
+	var kick := jet_kick * _jet_tilt - gun.recoil * RECOIL_TILT * gun.aim_sign() + gust_kick
 	visual.set_umbrella_pose(arm_raise() if not _dropped_umbrella else 0.0, tilt + kick, _canopy_droop())
 	if visual.has_method("set_aim"):
 		visual.set_aim(aim if open <= 0.0 and not _dropped_umbrella else 0.0)
@@ -509,8 +510,9 @@ func _canopy_droop() -> float:
 
 
 ## A blocked jet knocks the canopy aside for a moment, letting the rain in. `amount` 0..1 is the
-## shove after Sturdy Frame (Game.jet_shove_mult).
-func jet_shove(amount: float) -> void:
+## shove after Sturdy Frame (Game.jet_shove_mult), `tip` the rad a full one tips it (+ forward, - back).
+func jet_shove(amount: float, tip := JET_KICK_TILT) -> void:
+	_jet_tilt = tip
 	jet_kick = maxf(jet_kick, clampf(amount, 0.0, 1.0))
 
 
@@ -544,21 +546,26 @@ func umbrella_leak() -> float:
 func _rain_exposure() -> float:
 	var up := -rain_dir() * 30.0
 	var leak := umbrella_leak()
+	var storm_leak: float = level.storm * Tun.f("duel_storm_leak")   # a deathmatch storm drives rain in under cover
 	var trees: bool = not level.tree_spans.is_empty()
 	var total := 0.0
 	var hit := 0.0
 	for s in SAMPLES:
 		var p := sample_world(s[0])
 		total += s[1]
+		var k := 1.0
 		if _cast(p, p + up, COVER_MASK):
-			continue                      # sheltered by an awning/balcony
+			if storm_leak <= 0.0:
+				continue                  # sheltered by an awning/balcony
+			k = storm_leak
 		# Slanted rain reaching this sample fell through the sky upwind of it: none if that's a
 		# sun break (e.g. stepping from the sun in under an awning with a tailwind).
 		var x_sky := p.x + up.x / maxf(up.y, 0.01) * maxf(RAIN_SKY_Y - p.y, 0.0)
 		if level.rain_intensity(x_sky) <= 0.0:
 			continue
 		# A tree's crown keeps off all but tree_leak of it.
-		var k := Tun.f("tree_leak") if trees and _cast(p, p + up, TREE_MASK) else 1.0
+		if trees and _cast(p, p + up, TREE_MASK):
+			k = minf(k, maxf(Tun.f("tree_leak"), storm_leak))
 		if _cast(p, p + up, UMBRELLA_MASK):
 			hit += s[1] * leak * k        # under the umbrella: only leaks while it moves
 		else:

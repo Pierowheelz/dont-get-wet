@@ -16,6 +16,8 @@ extends RefCounted
 const STICK_DEADZONE := 0.15
 const TRIGGER_DEADZONE := 0.08
 const AIM_REST := 0.3            # a right stick pushed less than this far leaves the furled shaft down
+const STICK_PUSH := 0.6          # a left stick pushed this far sideways is one move on a menu, until it's let go
+const COLORS := [UIStyle.RAIN, UIStyle.AMBER]   # P1's and P2's, wherever they are named
 const RAMP := 10.0               # keys reach full in ~0.1 s, like Inputs
 
 const KEYS: Array[Dictionary] = [
@@ -30,6 +32,7 @@ const KEYS_RIGHT := -3           # the right key set (← / →, I ...) only
 
 static var seats: Array[int] = [AUTO, AUTO]
 static var _pads: Array[int] = [-1, -1]
+static var _pushed := {}         # pad -> -1 / 0 / +1, the side its left stick is held to on a menu
 
 var slot: int
 ## Filled by poll(), once per physics frame.
@@ -63,16 +66,35 @@ static func device_name(seat: int) -> String:
 	return "Gamepad %d" % (seat + 1) + ("  ·  " + pad if pad != "" else "")
 
 
+## How a seat's player picks something from a row on screen.
+static func pick_keys(seat: int) -> String:
+	match seat:
+		KEYS_LEFT:
+			return "A / D to choose  ·  Space to keep it"
+		KEYS_RIGHT:
+			return "← / → to choose  ·  Enter to keep it"
+	return "Left / right to choose  ·  A to keep it"
+
+
 ## The device a join-screen press came from, and what it asked for: [seat value, action] with action
 ## one of &"join" (A, Space for the left keys, Enter for the right), &"back" (B), &"left", &"right";
-## [] for anything else. Moves come from the D-pad and arrow / A D keys; stick moves are handled by
-## the caller, which has to latch them.
+## [] for anything else. Moves come from the D-pad, the left stick (one per push) and arrow / A D keys.
 static func join_event(event: InputEvent) -> Array:
 	var b := event as InputEventJoypadButton
 	if b and b.pressed:
 		var act: StringName = {JOY_BUTTON_A: &"join", JOY_BUTTON_START: &"join", JOY_BUTTON_B: &"back",
 			JOY_BUTTON_DPAD_LEFT: &"left", JOY_BUTTON_DPAD_RIGHT: &"right"}.get(b.button_index, &"")
 		return [b.device, act] if act != &"" else []
+	var m := event as InputEventJoypadMotion
+	if m and m.axis == JOY_AXIS_LEFT_X:
+		var held: int = _pushed.get(m.device, 0)
+		var side := held
+		if absf(m.axis_value) >= STICK_PUSH:
+			side = 1 if m.axis_value > 0.0 else -1
+		elif absf(m.axis_value) < STICK_PUSH * 0.5:
+			side = 0
+		_pushed[m.device] = side
+		return [m.device, &"left" if side < 0 else &"right"] if side != held and side != 0 else []
 	var k := event as InputEventKey
 	if k and k.pressed and not k.echo:
 		match k.physical_keycode:

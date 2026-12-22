@@ -138,7 +138,7 @@ func _test_street_text() -> void:
 	Game.resuming = false
 	Game.deathmatch = true
 	var duel := Game._show_loading("atomic_avenue")
-	check(not Game._narrator.playing and is_equal_approx(duel, Game.loading_seconds("First to 100% wet loses.", 0.0)),
+	check(not Game._narrator.playing and is_equal_approx(duel, Game.loading_seconds(Game.duel_match.caption(), 0.0)),
 		"deathmatch times its own instruction without the campaign voice")
 	Game.deathmatch = false
 	Game.hide_loading()
@@ -3661,6 +3661,14 @@ func _test_duel_pads() -> void:
 	check(pads == [3, 7] and DuelInput.assign(pads, [7, 9]) == [9, 7],
 		"non-contiguous gamepad IDs keep their slots when one pad reconnects")
 	# Synthetic events populate the per-device state without physical hardware.
+	var moves := []
+	for x: float in [0.3, 0.7, 1.0, 0.5, 0.1, -0.8]:
+		var push := InputEventJoypadMotion.new()
+		push.device = 9
+		push.axis = JOY_AXIS_LEFT_X
+		push.axis_value = x
+		moves.append(DuelInput.join_event(push))
+	check(moves == [[], [9, &"right"], [], [], [], [9, &"left"]], "a stick push is one move on a menu until it's let go: %s" % [moves])
 	var first := DuelInput.new(0)
 	var second := DuelInput.new(1)
 	_pad_axis(JOY_AXIS_LEFT_X, -0.6, 3)
@@ -3846,10 +3854,13 @@ func _test_deathmatch() -> void:
 		_key(k, false)
 	q.soak(q.wet_max(), &"shot")
 	await _idle_frames(3)
-	check(lv.finished and get_tree().paused and labels_of(lv.hud).has("PLAYER 1 WINS")
-		and _menu_button(lv.hud, "Rematch") != null, "100% wet freezes the match and offers a rematch")
+	check(lv.finished and get_tree().paused and labels_of(lv.hud).has("PLAYER 1 WINS") and Game.duel_match.wins == [1, 0],
+		"100% wet freezes the street and wins the other player the round")
+	await _test_rounds(lv)
 	get_tree().paused = false
 	lv.free()
+	await _test_storm()
+	Game.duel_match = DuelMatch.new()
 
 	for id in ["telstar_parade", "skyway_terminal", "long_lane"]:
 		Game.current_level = id
@@ -3868,7 +3879,8 @@ func _test_deathmatch() -> void:
 			lv.player.soak(lv.player.wet_max(), &"shot")
 			lv.player2.soak(lv.player2.wet_max(), &"shot")
 			await _idle_frames(3)
-			check(lv.finished and labels_of(lv.hud).has("DRAW"), "both players soaked in the same tick draw")
+			check(lv.finished and labels_of(lv.hud).has("DRAW") and Game.duel_match.wins == [0, 0]
+				and _menu_button(lv.hud, "Play it again") != null, "both players soaked in the same tick draw, and nobody takes the round")
 			get_tree().paused = false
 		lv.free()
 	check(Game.checkpoint.is_empty() and Game.run.to_dict() == before, "deathmatch leaves campaign progress alone")
@@ -3876,6 +3888,80 @@ func _test_deathmatch() -> void:
 	Game.autopilot = true
 	Game.current_level = Game.start_node
 	Game.run = was
+
+
+## From P1's first round won: P2 picks, both start the next round with what they have kept, and a third win ends it.
+func _test_rounds(lv: Level) -> void:
+	var pick: DuelPick = lv.hud._pick
+	var chosen := []
+	for c: Dictionary in pick.picked.get_connections():
+		pick.picked.disconnect(c["callable"])   # the street stays up for the checks below
+	pick.picked.connect(func(u: StringName) -> void: chosen.append(u))
+	DuelInput.seats = [DuelInput.KEYS_LEFT, DuelInput.KEYS_RIGHT]
+	pick.handle(DuelInput.KEYS_RIGHT, &"join")
+	check(chosen.is_empty(), "a press left over from the round picks nothing")
+	pick._process(DuelPick.GRACE_S)
+	pick.handle(DuelInput.KEYS_LEFT, &"right")
+	pick.handle(DuelInput.KEYS_LEFT, &"join")
+	check(pick.at == 0 and chosen.is_empty(), "the winner's keys can't pick for the loser")
+	lv.hud._toggle_pause()
+	_key(KEY_RIGHT, true)
+	Input.flush_buffered_events()
+	_key(KEY_RIGHT, false)
+	check(pick.at == 0 and _menu_button(lv.hud, "Main menu") != null, "pausing over the pick holds it still")
+	lv.hud._toggle_pause()
+	check(get_tree().paused and pick.is_visible_in_tree(), "resuming goes back to the pick, street still frozen")
+	await _idle_frames(2)
+	_key(KEY_RIGHT, true)
+	_key(KEY_ENTER, true)
+	Input.flush_buffered_events()
+	_key(KEY_RIGHT, false)
+	_key(KEY_ENTER, false)
+	check(chosen == [Run.UPGRADES[1]], "the loser's own keys choose and keep one: %s" % [chosen])
+	DuelInput.seats = [DuelInput.AUTO, DuelInput.AUTO]
+	Game.duel_match.keep(1, chosen[0] if chosen else Run.UPGRADES[1])
+
+	get_tree().paused = false
+	var next := Level.new()
+	add_child(next)
+	await _frames(3)
+	check(next.player2.tier(Run.UPGRADES[1]) == 1 and Run.UPGRADES.all(func(u: StringName) -> bool: return next.player.tier(u) == 0),
+		"the next round starts with the kept upgrade and none of the last one's parcels")
+	next.player2.tiers[&"light"] = 2
+	check(Game.duel_match.kept[1] == {Run.UPGRADES[1]: 1}, "a parcel's tier isn't kept past its round")
+	Game.duel_match.wins = [2, 1]
+	next.player2.soak(next.player2.wet_max(), &"shot")
+	await _idle_frames(3)
+	check(Game.duel_match.winner() == 0 and labels_of(next.hud).has("PLAYER 1 WINS THE MATCH") and next.hud._pick == null
+		and _menu_button(next.hud, "Rematch") != null, "a third round won takes the match and offers a rematch")
+	get_tree().paused = false
+	next.free()
+
+
+## A round's storm on Main Street: it rises on time, and by its height nothing is dry or dries.
+func _test_storm() -> void:
+	Game.duel_match = DuelMatch.new()
+	Game.current_level = "main_street"
+	var lv := Level.new()
+	add_child(lv)
+	await _frames(3)
+	var sun: float = (lv.sun_zones[0][0] + lv.sun_zones[0][1]) * 0.5
+	var open_x: float = lv.parcels.lying.values()[0].position.x
+	var rain := lv.rain_intensity(open_x)
+	lv.elapsed = Tun.f("duel_storm_at_s") - 1.0
+	lv._raise_storm()
+	check(lv.storm == 0.0 and lv.rain_intensity(sun) == 0.0 and lv.dry_rate(sun, 0.0) > 0.0, "no storm for the first %d s" % int(Tun.f("duel_storm_at_s")))
+	lv.elapsed = Tun.f("duel_storm_at_s") + Tun.f("duel_storm_rise_s") * 0.5
+	lv._raise_storm()
+	check(is_equal_approx(lv.storm, 0.5), "then it rises steadily")
+	lv.elapsed += Tun.f("duel_storm_rise_s")
+	lv._raise_storm()
+	check(is_equal_approx(lv.rain_intensity(open_x), rain * Tun.f("duel_storm_rain")), "at its height the rain is %.1f times as heavy" % Tun.f("duel_storm_rain"))
+	check(lv.rain_intensity(sun) > 0.0 and lv.dry_rate(sun, 0.0) == 0.0 and lv.sun_breaks.all(func(s: Array) -> bool: return s[0].light_energy == 0.0),
+		"the sun has gone in, and it rains there too")
+	await _frames(3)
+	check(lv.player._rain_exposure() > 0.0, "and rain drives in under the awning P1 started below")
+	lv.free()
 
 
 func _test_parcels(lv: Level) -> void:

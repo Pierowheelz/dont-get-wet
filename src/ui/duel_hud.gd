@@ -1,14 +1,18 @@
 extends "res://src/ui/hud.gd"
 ## Each player's colour follows them through a crossover. The meters follow screen order. Between them
-## a strip of the street shows where both players and the parcels are, on screen or not.
+## a strip of the street shows where both players and the parcels are, on screen or not, over the round
+## and the storm's countdown.
 
-const COLORS := [UIStyle.RAIN, UIStyle.AMBER]
+const COLORS := DuelInput.COLORS
 const STRIP_MARGIN := 570.0    # px from either edge of the screen to the strip: clear of the players' panels
 const STRIP_Y := 88.0
 const STRIP_SPAN := 150.0      # m of street the strip covers, round the middle; anyone further out sits at its end
+const STORM_WARN_S := 20       # s before the storm its countdown turns amber
 const FLASH_S := 1.5           # s a newly gained tier flashes
 
 var _flash := {}               # [duel_slot, upgrade] -> _t it stops flashing
+var _round := Game.duel_match.round_number()
+var _pick: DuelPick            # the loser choosing an upgrade between rounds, or null
 
 
 func _ready() -> void:
@@ -28,7 +32,7 @@ func _pad_changed(_device: int, connected: bool) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if not level.finished and not Game._building and Input.is_action_just_pressed(&"pause"):
+	if (not level.finished or _pick) and not Game._building and Input.is_action_just_pressed(&"pause"):
 		_toggle_pause()
 
 
@@ -52,6 +56,12 @@ func _draw_strip(ci: Control) -> void:
 	var span := minf(STRIP_SPAN, level.end_x)
 	var from: float = (level.end_x - span) * 0.5
 	var at := func(x: float) -> float: return lerpf(x0, x1, clampf((x - from) / span, 0.0, 1.0))
+	var stormy: bool = level.storm > 0.0
+	var eta := ceili(Tun.f("duel_storm_at_s") - level.elapsed)
+	var news := "STORM!  COVER LEAKS, NOTHING DRIES" if stormy else "STORM IN %s" % UIStyle.fmt_time(eta)
+	var color := C_BAD if stormy and (level.storm >= 1.0 or sin(_t * 9.0) > 0.0) else (UIStyle.AMBER if eta <= STORM_WARN_S else C_TEXT)
+	ci.draw_string(UIStyle.F_COND, Vector2(x0, STRIP_Y + 40), "ROUND %d   ·   %s" % [_round, news], HORIZONTAL_ALIGNMENT_CENTER,
+		x1 - x0, UIStyle.text_size(26), color)
 	ci.draw_line(Vector2(x0, STRIP_Y + 1), Vector2(x1, STRIP_Y + 1), Color(0, 0, 0, 0.5), 6.0, true)
 	ci.draw_line(Vector2(x0, STRIP_Y), Vector2(x1, STRIP_Y), Color(1, 1, 1, 0.25), 4.0, true)
 	for parcel: Node3D in level.parcels.lying.values():
@@ -77,6 +87,8 @@ func _draw_player(ci: Control, p: Player, x: float, tag: Vector2) -> void:
 	x += 68
 	_caption(ci, Vector2(x, 62), "%d%% WET" % floori(wet * 100.0), UIStyle.F_COND, 30, C_TEXT, shadow)
 	_bar(ci, Rect2(x, 74, 352, 15), wet, wet_color)
+	for i in DuelMatch.WINS:
+		UIStyle.draw_umbrella(ci, Vector2(x + 262 + i * 36, 52), 28.0, color if i < Game.duel_match.wins[p.duel_slot] else Color(1, 1, 1, 0.16))
 	var stamina := C_BAD if p.exhausted else C_TEXT
 	_caption(ci, Vector2(x, 119), "EXHAUSTED" if p.exhausted else "STAMINA", UIStyle.F_COND, 20, stamina, shadow)
 	_bar(ci, Rect2(x, 127, 158, 8), p.stamina / Tun.f("stamina_max"), stamina)
@@ -106,13 +118,17 @@ func _toggle_pause() -> void:
 	if _pause:
 		_pause.queue_free()
 		_pause = null
-		get_tree().paused = false
+		get_tree().paused = level.finished   # between rounds the street stays frozen
+		if _overlay:
+			_overlay.show()
 		return
 	get_tree().paused = true
+	if _overlay:
+		_overlay.hide()
 	_sound.play(&"ui_confirm", -6.0)
-	_pause = _panel("PAUSED", _street(), "First to 100% wet loses.", [
+	_pause = _panel("PAUSED", _street(), Game.duel_match.caption(), [
 		["Resume", _toggle_pause],
-		["Restart", _restart],
+		["Restart match", _restart],
 		["Change street", Game.goto_menu.bind(true)],
 		["Main menu", Game.goto_menu],
 	], true)
@@ -126,14 +142,27 @@ func _restart() -> void:
 	Game.play_deathmatch(level.level_id)
 
 
-func show_winner(winner: int) -> void:
-	var title := "DRAW" if winner == 0 else "PLAYER %d WINS" % winner
-	var stats := "P1  %d%% wet     ·     P2  %d%% wet" % [
+## The end of a round `winner` (a duel_slot, -1 for a draw) has won: the loser picks an upgrade and the next
+## one starts, unless that was the match.
+func show_round(winner: int) -> void:
+	var duel := Game.duel_match
+	var body := duel.score() + "\nP1  %d%% wet     ·     P2  %d%% wet" % [
 		floori(level.player.wet / Tun.f("wet_max") * 100.0),
 		floori(level.player2.wet / Tun.f("wet_max") * 100.0)]
+	var leave := [["Change street", Game.goto_menu.bind(true)], ["Main menu", Game.goto_menu]]
+	var kicker := "ROUND %d   /   %s" % [_round, String(level.data.get("name", "")).to_upper()]
 	_sound.play(&"win_sting", -4.0)
-	_overlay = _panel(title, _street(), stats, [
-		["Rematch", _restart],
-		["Change street", Game.goto_menu.bind(true)],
-		["Main menu", Game.goto_menu],
-	], false)
+	if winner < 0:
+		_overlay = _panel("DRAW", kicker, body, [["Play it again", Game.play_round]] + leave, false)
+	elif duel.winner() >= 0:
+		_overlay = _panel("PLAYER %d WINS THE MATCH" % (winner + 1), kicker, body, [["Rematch", _restart]] + leave, false)
+	else:
+		_overlay = _panel("PLAYER %d WINS" % (winner + 1), kicker, body, [], false)
+		_pick = DuelPick.new()
+		_pick.slot = 1 - winner
+		_pick.sound = _sound
+		_pick.picked.connect(func(u: StringName) -> void:
+			duel.keep(1 - winner, u)
+			_pick = null
+			Game.play_round())
+		_overlay.get_child(0).get_child(0).add_child(_pick)

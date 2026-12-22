@@ -70,6 +70,11 @@
   "duel_approach_s": 30.0,
   "duel_parcel_every_s": 15.0,
   "duel_parcels_max": 3,
+  "duel_shot_shove": 1.8,
+  "duel_storm_at_s": 120.0,
+  "duel_storm_rise_s": 45.0,
+  "duel_storm_rain": 1.6,
+  "duel_storm_leak": 0.35,
 
   "camera_distance": 7.2,
   "camera_height": 2.6,
