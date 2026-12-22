@@ -797,8 +797,6 @@ func _on_splashed(amount: float) -> void:
 
 func _on_defeated() -> void:
 	_cam_locked = true
-	if player.wet >= Tun.f("wet_max"):   # not when he was made, or lost his man
-		Game.achievements.unlock(&"got_wet")
 	if hud and hud.has_method("close_pause"):
 		hud.close_pause()
 	if Game.autopilot and Game._shots.is_empty():

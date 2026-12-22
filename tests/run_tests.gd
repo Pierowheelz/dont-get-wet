@@ -3928,16 +3928,26 @@ func _test_achievements_on_street() -> void:
 		Game.debug_stop = NAN
 		p.splash_done(Tun.f("wet_car_splash") * 0.5)
 		check(not a.unlocked.has(&"roadkill"), "a splash half caught on the umbrella isn't roadkill")
-		p.fail(&"made")
-		await _idle_frames(2)
-		check(not a.unlocked.has(&"got_wet"), "failing while dry isn't getting wet")
 		await _drop_street(lv)
 
 		lv = await _street_with({})
 		lv.player.wet = Tun.f("wet_max") + 1.0
 		lv.player._physics_process(1.0 / 60.0)
 		await _idle_frames(2)
-		check(a.unlocked.has(&"got_wet") and _toasts().has("I GOT WET"), "getting soaked unlocks and announces it: %s" % [_toasts()])
+		check(lv.player.state == Player.State.DEFEATED and not a.unlocked.has(&"got_wet"), "getting soaked on the way isn't reaching shelter 100% wet")
+		await _drop_street(lv)
+
+		lv = await _street_with({})
+		lv.player.position.x = lv.end_x
+		lv.player.wet = Tun.f("wet_max") * 0.997
+		lv.player.set_physics_process(true)
+		for i in 1200:
+			if a.unlocked.has(&"got_wet"):
+				break
+			await get_tree().physics_frame
+		await _idle_frames(2)
+		check(a.unlocked.has(&"got_wet") and _toasts().has("I GOT WET") and labels_of(lv.hud).has("100% wet"),
+			"reaching shelter with the score card at 100%% wet unlocks and announces it: %s" % [_toasts()])
 		await _drop_street(lv)
 
 		var cx := -1.0
@@ -3964,7 +3974,8 @@ func _test_achievement_streak() -> void:
 			a.street_started()
 			a.street_finished(id, wet, restarts)
 		walk.call(streets[0], 0.6)
-		check(a.unlocked.is_empty(), "a street finished 1% wet isn't dry")
+		walk.call(streets[0], 99.4)
+		check(a.unlocked.is_empty(), "a street finished 1% wet isn't dry, nor one at 99% soaked")
 		walk.call(streets[0], 0.4)
 		check(a.unlocked == [&"dry"], "a street the score card calls 0% wet is")
 		for i in range(1, 4):

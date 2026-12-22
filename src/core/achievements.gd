@@ -7,7 +7,7 @@ extends Node
 ## The keys of LIST are the API names to enter in Steamworks.
 
 const LIST := {
-	&"got_wet": ["I got wet", "Get 100% wet."],
+	&"got_wet": ["I got wet", "Reach shelter 100% wet."],
 	&"patient": ["I am patient", "Dry off more than 50% in one go."],
 	&"dry": ["I am dry", "Reach shelter 0% wet."],
 	&"roadkill": ["I am roadkill", "Take the full force of a car's splash."],
@@ -64,8 +64,9 @@ func street_finished(id: String, wet_pct: float, checkpoint_restarts: int) -> vo
 		clean.append(id)
 	if clean.size() >= PRO_STREETS:
 		unlock(&"pro")
-	if roundi(wet_pct) == 0:   # as the score card shows it
-		unlock(&"dry")
+	match roundi(wet_pct):   # as the score card shows it: a true 100 ends the walk, 99.5 gets him in
+		0: unlock(&"dry")
+		100: unlock(&"got_wet")
 
 
 ## Hands achievements over to Steam if the GodotSteam extension is in the build, Steam is running and
