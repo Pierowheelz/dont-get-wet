@@ -3934,11 +3934,17 @@ func _test_rounds(lv: Level) -> void:
 		"the next round starts with the kept upgrade and none of the last one's parcels")
 	next.player2.tiers[&"light"] = 2
 	check(Game.duel_match.kept[1] == {Run.UPGRADES[1]: 1}, "a parcel's tier isn't kept past its round")
+	Game._show_loading("main_street")
+	var card := labels_of(Game._loading)
+	Game.hide_loading()
+	check(card.has("P1 starts with no upgrades\nP2 starts with Wide 1"), "the round's loading card lists what each has kept: %s" % [card])
 	Game.duel_match.wins = [2, 1]
 	next.player2.soak(next.player2.wet_max(), &"shot")
 	await _idle_frames(3)
 	check(Game.duel_match.winner() == 0 and labels_of(next.hud).has("PLAYER 1 WINS THE MATCH") and next.hud._pick == null
 		and _menu_button(next.hud, "Rematch") != null, "a third round won takes the match and offers a rematch")
+	check(labels_of(next.hud).any(func(t: String) -> bool: return t.contains("P2   100% wet   ·   Wide 1, Light 2")),
+		"and its card lists what each finished with: %s" % [labels_of(next.hud)])
 	get_tree().paused = false
 	next.free()
 

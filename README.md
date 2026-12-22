@@ -112,7 +112,8 @@ sit this one out.
 on it, up to three tiers of each: sturdy (tires you less), wide (covers more), light (opens faster),
 barrel (longer range) or pressure (harder hits). Three lie between you at the start, and a new one
 lands in the rain every 15 seconds or so, nearer whoever is wetter. The strip at the top of the
-screen shows where they are. Upgrades from parcels last for one round, and matches leave your runs alone.
+screen shows where they are, and the cards before and after each round list your upgrades. Upgrades
+from parcels last for one round, and matches leave your runs alone.
 
 **Stamina and drying.** Holding the umbrella up tires you even when you stand still, so you can't wait
 under it for long. Running costs much less than it does on a run. Standing under cover dries you slowly.

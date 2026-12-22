@@ -8,9 +8,7 @@ const STRIP_MARGIN := 570.0    # px from either edge of the screen to the strip:
 const STRIP_Y := 88.0
 const STRIP_SPAN := 150.0      # m of street the strip covers, round the middle; anyone further out sits at its end
 const STORM_WARN_S := 20       # s before the storm its countdown turns amber
-const FLASH_S := 1.5           # s a newly gained tier flashes
 
-var _flash := {}               # [duel_slot, upgrade] -> _t it stops flashing
 var _round := Game.duel_match.round_number()
 var _pick: DuelPick            # the loser choosing an upgrade between rounds, or null
 
@@ -20,7 +18,6 @@ func _ready() -> void:
 	_meters = DrawBox.new(_draw_duel, Vector2.ZERO, true)
 	_meters.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_meters)
-	level.parcels.taken.connect(func(by: Player, u: StringName) -> void: _flash[[by.duel_slot, u]] = _t + FLASH_S)
 	# Either controller matters, even if the other one sent the most recent input.
 	Input.joy_connection_changed.connect(_pad_changed)
 
@@ -81,7 +78,7 @@ func _draw_player(ci: Control, p: Player, x: float, tag: Vector2) -> void:
 	var shadow := Color(0, 0, 0, 0.8)
 	var wet := p.wet / p.wet_max()
 	var wet_color := color.lerp(C_BAD, 0.6 + 0.35 * sin(_t * 9.0)) if wet >= 0.8 else color
-	_rounded(ci, Rect2(x - 18, 24, 456, 182), 8, Color(UIStyle.INK, 0.76))
+	_rounded(ci, Rect2(x - 18, 24, 456, 130), 8, Color(UIStyle.INK, 0.76))
 	_caption(ci, Vector2(x, 80), name_tag, UIStyle.F_TITLE, 58, color, shadow)
 	UIStyle.draw_drop(ci, Vector2(x + 23, 116), 38, C_TEXT, wet_color, wet)
 	x += 68
@@ -96,22 +93,10 @@ func _draw_player(ci: Control, p: Player, x: float, tag: Vector2) -> void:
 	var step := 162.0 / p.gun.capacity()
 	for i in p.gun.capacity():
 		_bar(ci, Rect2(x + 194 + i * step, 127, step - 4, 8), p.gun.shots - i, color)
-	for i in Run.UPGRADES.size():
-		_draw_tier(ci, p, Run.UPGRADES[i], Vector2(x - 68 + i * 86, 178), color)
 	tag.y = minf(tag.y, ci.size.y - 54)
 	_rounded(ci, Rect2(tag.x - 29, tag.y, 58, 38), 6, UIStyle.INK)
 	ci.draw_colored_polygon(PackedVector2Array([tag + Vector2(-8, 0), tag + Vector2(0, -9), tag + Vector2(8, 0)]), color)
 	ci.draw_string(UIStyle.F_BOLD, tag + Vector2(-29, 28), name_tag, HORIZONTAL_ALIGNMENT_CENTER, 58, 26, color)
-
-
-## One upgrade in a player's panel: its name over a pip for each tier.
-func _draw_tier(ci: Control, p: Player, u: StringName, at: Vector2, color: Color) -> void:
-	var tier := p.tier(u)
-	var flash: bool = _flash.get([p.duel_slot, u], 0.0) > _t and sin(_t * 16.0) > 0.0
-	var lit := UIStyle.GOLD if flash else color
-	_caption(ci, at, DuelParcels.label(u), UIStyle.F_COND, 18, lit if tier > 0 else UIStyle.MUTED, Color(0, 0, 0, 0.8))
-	for i in DuelParcels.TIER_MAX:
-		ci.draw_rect(Rect2(at + Vector2(i * 22, 8), Vector2(18, 6)), lit if i < tier else Color(1, 1, 1, 0.14))
 
 
 func _toggle_pause() -> void:
@@ -146,9 +131,9 @@ func _restart() -> void:
 ## one starts, unless that was the match.
 func show_round(winner: int) -> void:
 	var duel := Game.duel_match
-	var body := duel.score() + "\nP1  %d%% wet     ·     P2  %d%% wet" % [
-		floori(level.player.wet / Tun.f("wet_max") * 100.0),
-		floori(level.player2.wet / Tun.f("wet_max") * 100.0)]
+	var body := duel.score()
+	for p: Player in [level.player, level.player2]:
+		body += "\nP%d   %d%% wet   ·   %s" % [p.duel_slot + 1, floori(p.wet / p.wet_max() * 100.0), DuelMatch.upgrades_text(p.tiers)]
 	var leave := [["Change street", Game.goto_menu.bind(true)], ["Main menu", Game.goto_menu]]
 	var kicker := "ROUND %d   /   %s" % [_round, String(level.data.get("name", "")).to_upper()]
 	_sound.play(&"win_sting", -4.0)

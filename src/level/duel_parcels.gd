@@ -7,8 +7,6 @@ extends Node3D
 ## duel_parcel_every_s, while there are fewer than duel_parcels_max, somewhere between the players and
 ## nearer whoever is wetter.
 
-signal taken(by: Player, upgrade: StringName)
-
 const MapScreen := preload("res://src/ui/map_screen.gd")
 const START_AT := [0.25, 0.5, 0.75]   # shares of the way from P1's start to P2's
 const TIER_MAX := 3
@@ -75,7 +73,6 @@ func _take(u: StringName, p: Player) -> void:
 	lying[u].queue_free()
 	lying.erase(u)
 	_sound(-2.0, 1.0)
-	taken.emit(p, u)
 
 
 func _landing_x() -> float:

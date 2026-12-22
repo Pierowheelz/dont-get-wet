@@ -695,6 +695,10 @@ func _show_loading(id: String) -> float:
 		line.add_theme_font_size_override("font_size", 26)
 		line.add_theme_color_override("font_color", Color(0.9, 0.88, 0.82, 0.5))
 		bg.add_child(line)
+		var kept := line.duplicate() as Label   # a deathmatch round's kept upgrades
+		kept.name = "Kept"
+		kept.position.y += 84.0
+		bg.add_child(kept)
 		# The little walker from the map, strolling along above the street name.
 		var walker := preload("res://src/ui/loading_walker.gd").new()
 		walker.name = "Walker"
@@ -709,6 +713,7 @@ func _show_loading(id: String) -> float:
 		(_loading.get_node("ColorRect/Label") as Label).text = "%s   /   Round %d" % [street, duel_match.round_number()]
 	var caption := duel_match.caption() if deathmatch else String(node.get("load", ""))
 	(_loading.get_node("ColorRect/Line") as Label).text = caption
+	(_loading.get_node("ColorRect/Kept") as Label).text = duel_match.kept_text() if deathmatch else ""
 	_loading.visible = true
 	_narrator.stop()
 	var voice_seconds := 0.0
