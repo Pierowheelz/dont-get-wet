@@ -13,24 +13,37 @@ const LIST := {
 	&"roadkill": ["I am roadkill", "Get hit by a car."],
 	&"pro": ["I am pro", "Finish 5 different streets in a row without a restart."],
 	&"early": ["I am early", "Get an S grade."],
-	&"hands_free": ["I am hands-free", "Finish a street without opening the umbrella."],
 	&"exhausted": ["I am exhausted", "Run out of stamina 5 times on one street and still finish it."],
 	&"stubborn": ["I am stubborn", "Finish a street after 8 checkpoint restarts."],
 	&"equipped": ["I am equipped", "Fully upgrade the umbrella."],
+	&"popular": ["I am popular", "Answer a ringing payphone."],
+	&"not_moving": ["I am not moving", "Stand still for 3 minutes."],
+	&"fashionably_late": ["I am fashionably late", "Take twice the par time to finish a street."],
+	&"so_close": ["I am so close", "Get soaked in the last 5% of a street."],
+	&"outside": ["I am outside", "Leave the title screen up for 10 minutes."],
+	&"slow_learner": ["I am a slow learner", "Get caught on Atomic Avenue 3 times in a row."],
 	&"armed": ["I am armed", "Soak someone with the umbrella."],
 }
-## Named only once unlocked (tick Hidden in Steamworks): roadkill is for players to find, armed gives
-## the story away.
-const SECRET := [&"roadkill", &"armed"]
+## Named only once unlocked (tick Hidden in Steamworks): roadkill is for players to find, the
+## others give the story away.
+const SECRET := [&"roadkill", &"slow_learner", &"armed"]
 const PATIENT_SHARE := 0.5     # of wet_max, dried off in one spell
 const PRO_STREETS := 5
 const EXHAUSTED_TIMES := 5
 const STUBBORN_RESTARTS := 8
+const NOT_MOVING_S := 180.0
+const LATE_PARS := 2.0         # times the par time
+const SO_CLOSE := 0.95         # of the way along the street
+const OUTSIDE_S := 600.0
+const CAUGHT_ON := "atomic_avenue"
+const CAUGHT_BY := [&"made", &"shot"]   # seen tailing too close, or noticed once too often
+const CAUGHT_TIMES := 3
 
 var steam: Object              # the GodotSteam singleton, once it is the one showing achievements
 var unlocked: Array[StringName] = []
 var clean: Array[String] = []  # streets finished in a row without a restart; empty while a street is being walked
 var _carried: Array[String] = []   # `clean` as it was when this street began, given back on finishing it
+var caught := 0                # attempts at CAUGHT_ON in a row that ended in being caught
 var _toast: AchievementToast
 
 
@@ -73,13 +86,15 @@ func street_finished(result: Dictionary, stats: Dictionary) -> void:
 		clean = []
 	elif not clean.has(result["id"]):
 		clean.append(result["id"])
+	if result["id"] == CAUGHT_ON:
+		caught = 0
 	Game.save_game()
 	if clean.size() >= PRO_STREETS:
 		unlock(&"pro")
 	if result["grade"] == "S":
 		unlock(&"early")
-	if stats["umbrella_time"] == 0.0:
-		unlock(&"hands_free")
+	if result["time"] >= result["par"] * LATE_PARS:
+		unlock(&"fashionably_late")
 	if stats["exhaustions"] >= EXHAUSTED_TIMES:
 		unlock(&"exhausted")
 	if result["restarts"] >= STUBBORN_RESTARTS:
@@ -87,6 +102,21 @@ func street_finished(result: Dictionary, stats: Dictionary) -> void:
 	match roundi(result["wet"]):   # as the score card shows it: a true 100 ends the walk, 99.5 gets him in
 		0: unlock(&"dry")
 		100: unlock(&"got_wet")
+
+
+## `progress` is how far along the street (0..1) the walk ended for `cause`; `soaked`: he was 100% wet.
+func street_failed(id: String, cause: StringName, soaked: bool, progress: float) -> void:
+	if Game.autopilot:
+		return
+	if id == CAUGHT_ON:
+		caught = caught + 1 if CAUGHT_BY.has(cause) else 0
+		Game.save_game()
+		if caught >= CAUGHT_TIMES:
+			unlock(&"slow_learner")
+	if cause == &"car":
+		unlock(&"roadkill")
+	if soaked and progress > SO_CLOSE:
+		unlock(&"so_close")
 
 
 ## The shot's own upgrades aren't the umbrella's, and aren't on sale from the start.
@@ -122,14 +152,18 @@ func _send(ids: Array[StringName]) -> void:
 # --- save ---------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"unlocked": unlocked, "clean": clean}
+	return {"unlocked": unlocked, "clean": clean, "caught": caught}
 
 
 func restore(saved: Variant) -> void:
 	unlocked = []
 	clean = []
+	caught = 0
 	if not saved is Dictionary:
 		return
+	var times: Variant = saved.get("caught")
+	if times is float or times is int:
+		caught = int(times)
 	var ids: Variant = saved.get("unlocked")
 	if ids is Array:
 		for id: StringName in LIST:

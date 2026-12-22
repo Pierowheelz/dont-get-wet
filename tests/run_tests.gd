@@ -1253,7 +1253,7 @@ func _tests() -> Array[Callable]:
 		_test_dynamic_resolution, _test_menu_width,
 		_test_credits_scroll, _test_slider_saves, _test_shop_fits, _test_small_screen_text, _test_tree_cover,
 		_test_country_build, _test_suburban_build, _run_tests, _test_storefronts, _test_deathmatch,
-		_test_lessons, _test_achievements_on_street, _test_achievement_streak, _test_achievement_feats, _test_achievements_on_steam
+		_test_lessons, _test_achievements_on_street, _test_achievement_streak, _test_achievement_feats, _test_achievement_jokes, _test_achievements_on_steam
 	]
 
 
@@ -3981,7 +3981,7 @@ func _test_achievement_streak() -> void:
 		var streets := Game.map_order().filter(func(id: String) -> bool: return not Game.is_soon(id))
 		var walk := func(id: String, wet: float, restarts := 0) -> void:
 			a.street_started()
-			a.street_finished({"id": id, "wet": wet, "restarts": restarts, "grade": "B"}, {"umbrella_time": 1.0, "exhaustions": 0})
+			a.street_finished({"id": id, "wet": wet, "restarts": restarts, "grade": "B", "time": 100.0, "par": 100.0}, {"exhaustions": 0})
 		walk.call(streets[0], 0.6)
 		walk.call(streets[0], 99.4)
 		check(a.unlocked.is_empty(), "a street finished 1% wet isn't dry, nor one at 99% soaked")
@@ -4018,13 +4018,13 @@ func _test_achievement_feats() -> void:
 		var a := Game.achievements
 		var finish := func(changes: Dictionary) -> Array:
 			a.restore(null)
-			var got := {"id": "main_street", "wet": 30.0, "restarts": 0, "grade": "A", "umbrella_time": 0.1, "exhaustions": 4}
+			var got := {"id": "main_street", "wet": 30.0, "restarts": 0, "grade": "A", "time": 199.0, "par": 100.0, "exhaustions": 4}
 			got.merge(changes, true)
 			a.street_finished(got, got)
 			return a.unlocked
 		check(finish.call({"restarts": 7}).is_empty(), "an ordinary finish earns nothing: %s" % [a.unlocked])
 		check(finish.call({"grade": "S"}) == [&"early"], "an S grade is early")
-		check(finish.call({"umbrella_time": 0.0}) == [&"hands_free"], "never opening the umbrella is hands-free")
+		check(finish.call({"time": 200.0}) == [&"fashionably_late"], "twice the par time is fashionably late")
 		check(finish.call({"exhaustions": 5}) == [&"exhausted"], "running out of stamina 5 times is exhausted")
 		check(finish.call({"restarts": 8}) == [&"stubborn"], "8 checkpoint restarts are stubborn")
 
@@ -4044,7 +4044,6 @@ func _test_achievement_feats() -> void:
 		level = lv
 		var p: Player = lv.player
 		_unhook_defeat(p)
-		check(p.stats["umbrella_time"] == 0.0, "a street starts with the umbrella never opened")
 		p.stamina = 0.01
 		p.open = 1.0
 		p.state = Player.State.WALK
@@ -4052,8 +4051,7 @@ func _test_achievement_feats() -> void:
 		for i in 3:
 			p._physics_process(1.0 / 60.0)
 		Game.debug_tilt = NAN
-		check(p.stats["umbrella_time"] > 0.0 and p.exhausted and p.stats["exhaustions"] == 1,
-			"opening it counts, and so does running out of stamina, once: %s" % p.stats["exhaustions"])
+		check(p.exhausted and p.stats["exhaustions"] == 1, "running out of stamina counts once: %s" % p.stats["exhaustions"])
 		p.gun.armed = true
 		await _place(162.6, 0.0)
 		await _fire()
@@ -4066,6 +4064,55 @@ func _test_achievement_feats() -> void:
 		await _seconds(1.0)
 		check(a.unlocked.has(&"armed"), "soaking a man with the shot is")
 		await _drop_street(lv))
+
+
+## The ones for messing about: phones, standing still, failing the same way, the title screen.
+func _test_achievement_jokes() -> void:
+	await _with_fresh_achievements(func() -> void:
+		var a := Game.achievements
+		var fail := func(cause: StringName, id := "atomic_avenue") -> void: a.street_failed(id, cause, false, 0.5)
+		for cause: StringName in [&"made", &"shot", &"lost", &"made", &"shot"]:
+			fail.call(cause)
+		fail.call(&"shot", "rocket_row")
+		check(a.unlocked.is_empty() and a.caught == 2, "losing him in between starts the count again, other streets don't count: %d" % a.caught)
+		Game.load_game()
+		fail.call(&"made")
+		check(a.unlocked == [&"slow_learner"], "caught on Atomic Avenue 3 times in a row, across a reload, is a slow learner")
+		a.restore(null)
+		a.street_failed("main_street", &"wet", true, 0.95)
+		check(a.unlocked.is_empty(), "soaked 95% of the way along isn't so close")
+		a.street_failed("main_street", &"wet", true, 0.96)
+		check(a.unlocked == [&"so_close"], "soaked 96% of the way along is")
+
+		a.restore(null)
+		var lv := await _street_with({})
+		var p: Player = lv.player
+		p.position.x = lv.phones[0]["x"] + 0.5
+		p.state = Player.State.WALK
+		await _seconds(5.5)
+		check(lv.phone_ringing(0, p.position.x) and a.unlocked.is_empty(), "a phone rings on while he is in front of it, walking")
+		p.state = Player.State.STOPPED
+		await _seconds(4.5)
+		check(lv.phone_ringing(0, p.position.x) and a.unlocked.is_empty(), "stopping there for 4.5 s doesn't answer it")
+		await _seconds(1.0)
+		check(not lv.phone_ringing(0, p.position.x) and a.unlocked == [&"popular"], "5 s does, and it stops ringing")
+		lv._still_s = Achievements.NOT_MOVING_S - 1.0
+		p.state = Player.State.WALK
+		await _idle_frames(2)
+		p.state = Player.State.STOPPED
+		await _seconds(1.5)
+		check(not a.unlocked.has(&"not_moving"), "a step starts the 3 minutes again")
+		lv._still_s = Achievements.NOT_MOVING_S - 1.0
+		await _seconds(1.5)
+		check(a.unlocked.has(&"not_moving"), "3 minutes standing still is not moving")
+		await _drop_street(lv)
+
+		var m := await _open_menu()
+		m._outside.custom_step(Achievements.OUTSIDE_S - 30.0)
+		check(not a.unlocked.has(&"outside"), "the title screen left up for under 10 minutes isn't outside")
+		m._outside.custom_step(31.0)
+		check(a.unlocked.has(&"outside"), "10 minutes is")
+		m.free())
 
 
 ## Stands in for the GodotSteam singleton.

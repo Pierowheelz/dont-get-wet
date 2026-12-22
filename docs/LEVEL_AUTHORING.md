@@ -238,7 +238,7 @@ sets off isn't held.
 `bollard`, `phone_booth`, `sandwich_board`, `chainlink_fence_4`, and more in
 `assets/props/props.json`. A `phone_booth` with `"ring": true` (`s.prop("phone_booth", x, ring=True)`)
 rings as the walker approaches, with a lamp in the booth flashing on each ring, and goes quiet once he
-passes it. Two optional fields change that:
+passes it or has stood in front of it for 5 s. Two optional fields change that:
 
 - `"keep": true` keeps it ringing after he passes, until it is answered.
 - `"line": "..."` is shown as a hint when he holds stop within 1.5 m of the booth for 0.6 s while it

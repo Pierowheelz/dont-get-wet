@@ -496,16 +496,17 @@ func gust_eta(x: float, t: float) -> float:
 	return squalls.gust_eta(x, t) if squalls else INF
 
 
-## A payphone rings from PHONE_HEAR before the walker reaches it until he passes it, or, with `keep`,
-## until he answers it (holds stop beside it).
+## A payphone rings from PHONE_HEAR before the walker reaches it until he passes it (or, with `keep`,
+## on after that), unless he answers it (holds stop beside it).
 const PHONE_HEAR := 18.0
+const PHONE_PAST := 0.75       # he is still in front of the booth this far past its middle
 
 
 func phone_ringing(i: int, px: float) -> bool:
 	var ph: Dictionary = phones[i]
 	if _seen.has("phone@%d" % i) or ph["x"] - px > PHONE_HEAR:
 		return false
-	return px <= ph["x"] or ph["keep"]
+	return px <= ph["x"] + PHONE_PAST or ph["keep"]
 
 
 func progress() -> float:
@@ -547,6 +548,9 @@ func _process(delta: float) -> void:
 		_check_checkpoints()
 		if player.dry_spell > Tun.f("wet_max") * Achievements.PATIENT_SHARE:
 			Game.achievements.unlock(&"patient")
+		_still_s = _still_s + delta if player.state == Player.State.STOPPED else 0.0
+		if _still_s >= Achievements.NOT_MOVING_S:
+			Game.achievements.unlock(&"not_moving")
 	if Game.autopilot and Game.trace_path != "" and player:
 		_write_trace()
 	if Game.autopilot and player and int(_t / 10.0) != int((_t - delta) / 10.0):
@@ -717,8 +721,11 @@ func _first_encounters() -> void:
 
 
 const PHONE_ANSWER_M := 1.5
-const PHONE_ANSWER_S := 0.6
+const PHONE_ANSWER_S := 0.6    # to hear a phone's `line`
+const PHONE_LISTEN_S := 5.0    # to stop any phone ringing, and be popular
+var _phone_at := -1            # the phone that was ringing beside him when he stopped
 var _phone_hold := 0.0
+var _still_s := 0.0            # how long he has stood still
 
 
 ## The first train's warning, and a phone's `line` once he holds stop beside it while it rings
@@ -729,15 +736,24 @@ func _train_and_phone_hints(delta: float) -> void:
 	var x := player.position.x
 	if not _seen.has("train") and player.state == Player.State.WALK and wash_eta(x, elapsed) <= Track.WARN_S:
 		teach_once("train", "Trains splash as they pass. Hold the umbrella upright, or stop under an awning.", 4.5)
-	var near := -1
-	for i in phones.size():
-		if phones[i]["line"] != "" and absf(phones[i]["x"] - x) < PHONE_ANSWER_M and phone_ringing(i, x):
-			near = i
-	_phone_hold = _phone_hold + delta if near >= 0 and player.state == Player.State.STOPPED else 0.0
-	if _phone_hold >= PHONE_ANSWER_S:
-		_seen["phone@%d" % near] = true
+	if player.state != Player.State.STOPPED:
+		_phone_at = -1
 		_phone_hold = 0.0
-		hud.hint(phones[near]["line"], 5.0)
+		return
+	for i in phones.size():
+		if _phone_at < 0 and absf(phones[i]["x"] - x) < PHONE_ANSWER_M and phone_ringing(i, x):
+			_phone_at = i
+	if _phone_at < 0:
+		return
+	_phone_hold += delta
+	var key := "phone@%d" % _phone_at
+	var line: String = phones[_phone_at]["line"]
+	if _phone_hold >= PHONE_ANSWER_S and line != "" and not _seen.has(key):
+		_seen[key] = true
+		hud.hint(line, 5.0)
+	if _phone_hold >= PHONE_LISTEN_S:
+		_seen[key] = true
+		Game.achievements.unlock(&"popular")
 
 
 const CAM_PULL_EASE := 2.2     # 1/s: how quickly the camera eases out or back in for camera_pull
@@ -792,8 +808,7 @@ var _skip_walk_off := false
 func _on_defeated() -> void:
 	_cam_locked = true
 	var run_over := player.fail_cause == &"car"
-	if run_over:
-		Game.achievements.unlock(&"roadkill")
+	Game.achievements.street_failed(level_id, player.fail_cause, player.wet >= Tun.f("wet_max"), progress())
 	if hud and hud.has_method("close_pause"):
 		hud.close_pause()
 	if Game.autopilot and Game._shots.is_empty():

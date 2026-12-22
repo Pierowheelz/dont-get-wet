@@ -42,7 +42,7 @@ var _dry_from := 0.0               # his wettest in this spell
 var sheltered := false             # head is under fixed cover (awning/balcony)
 var gutter_on_umbrella := 0.0      # 0..1 how much of a gutter stream the umbrella is catching
 var stats := {"exposure_time": 0.0, "splashes": 0, "puddles": 0, "wet_rain": 0.0, "wet_gutter": 0.0, "wet_splash": 0.0, "wet_wash": 0.0, "wet_rotor": 0.0, "wet_shower": 0.0, "wet_hit": 0.0, "dried": 0.0,
-	"umbrella_time": 0.0, "exhaustions": 0}
+	"exhaustions": 0}
 var fail_cause := &"wet"         # what ended the attempt (HUD.FAIL_TITLES): wet, shot, lost, made, car
 var jet_kick := 0.0                # 0..1: a blocked jet has knocked the canopy aside (WaterJet); decays
 const JET_KICK_S := 0.7            # a full shove takes this long to recover from
@@ -313,8 +313,6 @@ func _physics_process(delta: float) -> void:
 	if open <= 0.0 and hurry < 0.05:
 		stamina += (Tun.f("stamina_regen_stopped") if state == State.STOPPED else Tun.f("stamina_regen")) * delta
 	stamina = clampf(stamina - drain * delta, 0.0, smax)
-	if open > 0.0:
-		stats["umbrella_time"] += delta
 	if stamina <= 0.0 and drain > 0.0:
 		if not exhausted:
 			stats["exhaustions"] += 1

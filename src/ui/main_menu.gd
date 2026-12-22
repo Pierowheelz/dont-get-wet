@@ -32,6 +32,7 @@ var _hints: KeyHints
 var _busy := false
 var _feedback: Button
 var _backdrop: Node3D
+var _outside: Tween             # to the achievement for leaving this screen up
 var _credits_text: RichTextLabel
 var _stick_y := {}   # JoyAxis -> last value, for scrolling the credits
 
@@ -104,6 +105,9 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_fade)
 	create_tween().tween_property(_fade, "color:a", 0.0, 2.2).set_trans(Tween.TRANS_SINE)
+
+	_outside = create_tween()
+	_outside.tween_callback(Game.achievements.unlock.bind(&"outside")).set_delay(Achievements.OUTSIDE_S)
 
 	UISound.start_menu_music(get_tree())
 	var page := "deathmatch" if Game.pick_duel_street else "main"
@@ -550,7 +554,7 @@ func _achievements() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 40)
-	grid.add_theme_constant_override("v_separation", 14)
+	grid.add_theme_constant_override("v_separation", 8)
 	_page.add_child(grid)
 	for id: StringName in Achievements.LIST:
 		var earned := got.has(id)
@@ -562,13 +566,13 @@ func _achievements() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 22)
 		grid.add_child(row)
-		row.add_child(UIStyle.medal(72.0, earned))
+		row.add_child(UIStyle.medal(56.0, earned))
 		var text := VBoxContainer.new()
 		text.alignment = BoxContainer.ALIGNMENT_CENTER
 		text.add_theme_constant_override("separation", -4)
 		row.add_child(text)
-		text.add_child(UIStyle.label(title.to_upper(), &"HeaderSmall", 36, UIStyle.CREAM if earned else UIStyle.MUTED))
-		text.add_child(UIStyle.label(how, &"MutedLabel", 22))
+		text.add_child(UIStyle.label(title.to_upper(), &"HeaderSmall", 30, UIStyle.CREAM if earned else UIStyle.MUTED))
+		text.add_child(UIStyle.label(how, &"MutedLabel", 20))
 	var back := _btn("Back", _main_buttons, &"", &"ui_back")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.grab_focus.call_deferred()
