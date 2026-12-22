@@ -18,6 +18,12 @@ const FAIL_LINES := [
 	"You'll be wringing out that tie for a week.",
 	"You're late now. They don't like late.",
 ]
+const CAR_LINES := [
+	"You were worried about the splash.",
+	"The car is fine, thanks for asking.",
+	"Those were headlights.",
+	"Look both ways. Then don't run.",
+]
 
 var level: Node
 var _root: Control
@@ -403,15 +409,17 @@ func _toggle_pause() -> void:
 
 # --- end screens ------------------------------------------------------------------------------
 
-const FAIL_TITLES := {&"wet": "YOU GOT WET", &"shot": "SHOT", &"lost": "YOU LOST HIM", &"made": "YOU WERE MADE"}
+const FAIL_TITLES := {&"wet": "YOU GOT WET", &"shot": "SHOT", &"lost": "YOU LOST HIM", &"made": "YOU WERE MADE", &"car": "ROADKILL"}
+const GENERIC_LINES := {&"wet": FAIL_LINES, &"car": CAR_LINES}
 
 
 ## A street's `fail` lines in levels/index.json: an array replaces the generic pool for getting wet,
 ## and a dictionary keyed by cause (see FAIL_TITLES) gives each cause its own lines.
 static func fail_line(level_id: String, cause := &"wet") -> String:
-	var lines: Variant = Game.nodes.get(level_id, {}).get("fail", FAIL_LINES)
-	var pool: Array = lines.get(String(cause), FAIL_LINES if cause == &"wet" else []) if lines is Dictionary \
-		else (lines if cause == &"wet" else [])
+	var lines: Variant = Game.nodes.get(level_id, {}).get("fail", {})
+	if lines is Array:
+		lines = {"wet": lines}
+	var pool: Array = lines.get(String(cause), GENERIC_LINES.get(cause, []))
 	return String(pool[randi() % pool.size()]) if not pool.is_empty() else ""
 
 

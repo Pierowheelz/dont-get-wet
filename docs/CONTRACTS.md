@@ -38,6 +38,9 @@ of stamina spent). Stopped with the umbrella down he stands upright and breathes
 1 his chest and shoulders heave harder and faster and he gives a few degrees at the waist. Nothing
 breathes while the umbrella is raised: the canopy's cover follows the hand.
 
+Also optional: `set_fallen(amount: float)`, 0..1 sprawled, arms flung out and one knee up. The player lays
+the visual on its back when a car hits him.
+
 - Feet at origin, facing **+X**, height ≈ 1.78 m. No root motion — the player script moves the root.
 - `get_grip()` returns a Node3D that follows the hand bone. Its origin is in the palm; its local **+Y**
   points from the handle toward the canopy. For `&"right"` with `raise = 1, tilt = 0`, +Y is world-up
@@ -102,7 +105,7 @@ Required: `sidewalk.tres`, `asphalt_wet.tres`, `curb.tres`, `brick_red.tres`, `b
 `rain_light_loop`, `rain_heavy_loop`, `rain_on_umbrella_loop`, `rain_on_awning_loop`, `gutter_loop`,
 `wind_loop`, `traffic_distant_loop`, `footstep_wet_1..4`, `footstep_run_1..4`, `puddle_splash`,
 `car_pass`, `car_splash`, `umbrella_open`, `umbrella_close`, `umbrella_drop`, `ui_move`,
-`ui_confirm`, `ui_back`, `ui_denied`, `fail_sting`, `win_sting`, `token`, `door_open`,
+`ui_confirm`, `ui_back`, `ui_denied`, `fail_sting`, `win_sting`, `token`, `door_open`, `car_hit`,
 `music_menu_loop`, `music_level_loop`, `phone_ring`, `train_pass` (a monorail train passing
 overhead, its nose passing 2.4 s in), `rotor_loop` (a turbine helicopter close overhead: three-bladed
 rotor slap at 9 Hz, turbine whine, tail-rotor buzz; mono, the game places it on the helicopter),

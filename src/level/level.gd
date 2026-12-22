@@ -238,7 +238,6 @@ func _start_walk() -> void:
 	Game.resuming = false
 	player.defeated.connect(_on_defeated)
 	player.arrived.connect(_on_arrived)
-	player.splashed.connect(_on_splashed)
 
 
 func _setup_walk_camera() -> void:
@@ -779,24 +778,22 @@ func _update_camera(delta: float) -> void:
 # --- flow -----------------------------------------------------------------------------------
 
 func _on_car_approaching() -> void:
-	teach_once("car", "Headlights! Tilt the umbrella forward to block the splash ({tilt_forward})", 3.5)
+	teach_once("car", "Headlights! Don't run out. Tilt the umbrella forward to block the splash ({tilt_forward})", 4.5)
 
 
 const WALK_OFF_S := 5.0
+const LIE_S := 2.5              # run over, he lies there this long instead
 const WALK_OFF_GRACE_S := 0.3   # a button held or mashed as he gives up doesn't skip it unseen
 var _walking_off := false
 var _walk_off_t := 0.0
 var _skip_walk_off := false
 
 
-## `amount` stops short when the splash finishes him, so that counts as a full one.
-func _on_splashed(amount: float) -> void:
-	if player.state == Player.State.DEFEATED or amount >= Tun.f("wet_car_splash") * Achievements.ROADKILL_SHARE:
-		Game.achievements.unlock(&"roadkill")
-
-
 func _on_defeated() -> void:
 	_cam_locked = true
+	var run_over := player.fail_cause == &"car"
+	if run_over:
+		Game.achievements.unlock(&"roadkill")
 	if hud and hud.has_method("close_pause"):
 		hud.close_pause()
 	if Game.autopilot and Game._shots.is_empty():
@@ -804,11 +801,12 @@ func _on_defeated() -> void:
 		get_tree().quit()
 		return
 	var made := progress()
-	# He trudges off the frozen screen before the fail card; any press skips to it.
+	# He trudges off the frozen screen (or lies in it) before the fail card; any press skips to it.
+	var wait := LIE_S if run_over else WALK_OFF_S
 	_walking_off = true
 	_walk_off_t = 0.0
 	_skip_walk_off = false
-	while _walk_off_t < WALK_OFF_S and not _skip_walk_off:
+	while _walk_off_t < wait and not _skip_walk_off:
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return

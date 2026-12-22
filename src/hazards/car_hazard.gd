@@ -1,7 +1,8 @@
 class_name CarHazard
 extends Node3D
 ## A car that speeds out of a side street through the puddle at the crossing, throwing a wave of
-## water at the walker just before they cross. Tilting the umbrella forward shields from it.
+## water at the walker just before they cross. Tilting the umbrella forward shields from it. A walker
+## stops at the kerb for it, unless he runs: then it can hit him (Player.run_over).
 
 signal approaching
 signal splashed_puddle(at: Vector3)
@@ -18,6 +19,9 @@ const SPLASH_REACH_S := 1.4
 const SPLASH_FULL := 0.5      # share of his body (DropletBurst.exposure) the wave must soak for the whole wet_car_splash
 const SPLASH_PER_POINT := 25.0 # droplets that soak one body point
 const BODY_HALF_L := 2.4       # the car's half-length, along the side street
+const BODY_HALF_W := 0.95
+const WALKER_R := 0.25         # his body's reach either side of his position
+const KNOCK_BACK := 1.1        # m his heels are thrown back
 const KERB_GAP := 0.6          # the walker is held this far short of the crossing: any nearer and the wave flies over him
 
 var level: Node
@@ -141,13 +145,22 @@ func is_threat_for(x: float) -> bool:
 	return d > -0.5 and d < TRIGGER_DIST + 2.0
 
 
-## While the car is coming and crossing the walker's line, the furthest x he can walk to: the kerb.
-## INF once its body has passed his line, and for a walker already beyond the kerb.
+## While the car is coming and crossing the walker's line, the furthest x he can go without running: the
+## kerb. INF once its body has passed his line, and for a walker already beyond the kerb.
 func wall_for(px: float) -> float:
 	if state != S.DRIVING or position.z - BODY_HALF_L > Tun.f("player_z") + 0.3:
 		return INF
 	var wall := crossing_x - KERB_GAP
 	return wall if px <= wall + 0.01 else INF
+
+
+## Runs him over if the car's body has met his. He lands on his back clear of the car, on
+## the side he was on.
+func _check_hit(p: Player) -> void:
+	var dx := p.position.x - position.x
+	if absf(dx) < BODY_HALF_W + WALKER_R and absf(p.position.z - position.z) < BODY_HALF_L + WALKER_R:
+		p.run_over(minf(p.position.x, position.x - BODY_HALF_W) - KNOCK_BACK if dx < 0.0
+			else position.x + BODY_HALF_W + Player.LYING_LEN)
 
 
 ## The wave is still coming down on the pavement (strays after SPLASH_REACH_S are stragglers).
@@ -170,6 +183,7 @@ func _physics_process(delta: float) -> void:
 			_t += delta
 			_beacon.visible = not _splashed and fmod(_t, 0.4) < 0.26
 			position.z += SPEED * delta
+			_check_hit(player)
 			if not _splashed and position.z >= 0.6:
 				_splashed = true
 				_splash_t = _t

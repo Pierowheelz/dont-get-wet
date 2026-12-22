@@ -76,6 +76,8 @@ Digital inputs ramp to full over ~0.1 s so keyboard feels as smooth as a trigger
 - Resets between levels (the character spends the night at the inn).
 - Reaching 100 → **fail sequence**: drop umbrella, scrolling stops, sad walk off the left of the
   screen, "You got wet" screen with Checkpoint / Restart / Map / Menu.
+- Running out in front of a side-street car also ends the walk: it knocks him down, he stays down, and
+  the "Roadkill" screen follows.
 - Checkpoints at ~25/50/75%. A checkpoint resume starts at most 80 wet and costs 5% of the level
   score (additive per resume; a full restart clears the count). From the third resume of the same
   segment, each resume starts another 5 wet drier; reaching the next checkpoint resets that count.
@@ -103,6 +105,7 @@ The game is only fair if it's readable, so exposure is **analytic** (not per-dro
 | Broken awning (tears/holes) | Local exposure inside "cover" | Umbrella / timing |
 | Gutter stream (awning edge, downpipe) | Heavy local stream, high rate | Umbrella, tilt toward it |
 | Car splash (side-street crossings) | Big burst from the front just before the crossing | Tilt umbrella forward |
+| The car itself | Hits a walker who runs out in front of it, which ends the walk; short of a run he stops at the kerb | Don't run at headlights |
 | Wind (later levels) | Bends rain, extra stamina drain, slows when open into a headwind | Tilt into the rain |
 | Helicopter rotor wash (Skyway Terminal) | A moving footprint where the downdraught drives the rain in under any cover | Open canopy held upright |
 | Street trees (Long Lane) | Partial cover: 7% of the rain gets through | Shut the umbrella under them to rest, dry off in the sun |

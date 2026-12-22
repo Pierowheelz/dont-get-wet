@@ -59,6 +59,8 @@ func _listen(pl: Player) -> void:
 	if level.deathmatch:
 		return
 	pl.defeated.connect(func() -> void:
+		if pl.fail_cause == &"car":
+			play("car_hit", 0.0)
 		play("umbrella_drop", -2.0)
 		get_tree().create_timer(1.2).timeout.connect(func() -> void: play("fail_sting", -3.0)))
 	pl.arrived.connect(func() -> void:

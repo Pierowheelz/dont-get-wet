@@ -10,11 +10,10 @@ const LIST := {
 	&"got_wet": ["I got wet", "Reach shelter 100% wet."],
 	&"patient": ["I am patient", "Dry off more than 50% in one go."],
 	&"dry": ["I am dry", "Reach shelter 0% wet."],
-	&"roadkill": ["I am roadkill", "Take the full force of a car's splash."],
+	&"roadkill": ["I am roadkill", "Get hit by a car."],
 	&"pro": ["I am pro", "Finish 5 different streets in a row without a restart."],
 }
 const PATIENT_SHARE := 0.5     # of wet_max, dried off in one spell
-const ROADKILL_SHARE := 0.8    # of wet_car_splash: nothing much was in the way
 const PRO_STREETS := 5
 
 var steam: Object              # the GodotSteam singleton, once it is the one showing achievements

@@ -217,10 +217,11 @@ weighted points rain is measured on, `WetBody.SAMPLES`); 25 droplets soak a poin
 4 m short of the crossing, about 16 at 5 m, 11 at 6 m and almost nothing past 8 m. A forward-tilted open umbrella
 stops the droplets it meets: about 3 get through at 3 m, about 2 from 4 m out (closer in the wave is still
 rising and more gets under it: about 7 at 2 m). From the moment the car sets off until its body has
-passed his line, the walker can't step off the kerb: he is held 0.6 m short of the crossing
+passed his line, the walker stops at the kerb unless he is running (`Player.RUNS_OUT`): he is held 0.6 m short of the crossing
 (`CarHazard.KERB_GAP`, where the wave still reaches all of him), standing as if stopped, and walks on
-once it has gone. Running at the crossing doesn't beat the splash. A walker already past that point
-when it sets off isn't held.
+once it has gone. Running flat out at the crossing doesn't beat it: he meets the car and it knocks him
+down (`Player.run_over`, fail cause `car`). Bots always stop. A walker already past that point when it
+sets off isn't held.
 
 **Features:**
 
@@ -328,8 +329,8 @@ Put stops in front of lit windows, and give the walker somewhere to wait about 5
 shown one under another), a node can carry `load` (one
 line under the street name on the loading card) and `fail` (an array of fail-screen lines that
 replaces the generic pool for that street). `fail` can instead be a dictionary keyed by fail cause
-(`wet`, `shot`, `lost`, `made`; titles in `HUD.FAIL_TITLES`), each an array of lines. A cause with no
-lines shows only its title; `wet` falls back to the generic pool. Code ends an attempt with a cause
+(`wet`, `shot`, `lost`, `made`, `car`; titles in `HUD.FAIL_TITLES`), each an array of lines. A cause with no
+lines shows only its title; `wet` and `car` fall back to generic pools. Code ends an attempt with a cause
 through `Player.fail(cause)`, or `Player.soak(amount, cause)` for a burst of wetness that is blamed
 if it soaks him within 1.5 s.
 

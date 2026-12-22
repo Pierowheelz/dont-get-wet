@@ -25,7 +25,7 @@ REQUIRED = (["rain_light_loop", "rain_heavy_loop", "rain_on_umbrella_loop", "rai
             + [f"footstep_wet_{i}" for i in range(1, 5)] + [f"footstep_run_{i}" for i in range(1, 5)]
             + ["puddle_splash", "car_pass", "car_splash", "umbrella_open", "umbrella_close",
                "umbrella_drop", "ui_move", "ui_confirm", "ui_back", "ui_denied", "fail_sting",
-               "win_sting", "token", "door_open", "music_menu_loop", "music_level_loop"])
+               "win_sting", "token", "door_open", "car_hit", "music_menu_loop", "music_level_loop"])
 
 
 def seam(x):

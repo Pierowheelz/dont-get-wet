@@ -144,6 +144,7 @@ func _physics_process(delta: float) -> void:
 			_t += delta
 			_v = minf(_v + ACCEL * delta, SPEED)
 			position.z += _v * delta
+			_check_hit(p)
 			_beacon.visible = not _splashed and fmod(_t, 0.4) < 0.26
 			if not _splashed and position.z >= 0.6:
 				_splashed = true

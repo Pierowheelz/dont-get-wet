@@ -63,7 +63,7 @@ The voice-over plays offline and follows the Sound effects slider.
 - **Close it under cover** (awnings, balconies) — stamina only comes back while it's closed.
 - **Watch for gutters, wind and cars.** Keep the umbrella upright under overflowing gutters, tilt it
   into slanting rain, and tilt it forward when headlights come — cars splash! Puddles only splash
-  your shoes, so walk straight through. If a car overtakes you, tilt back to catch its splash.
+  your shoes, so walk straight through. Don't run out in front of a car: it won't stop. If a car overtakes you, tilt back to catch its splash.
 - **Trains overhead shed sheets of water.** Wait for one to pass under an awning, or keep the
   umbrella upright as it goes over.
 - **On later streets, the umbrella stores water.** Catch car splashes, train or helicopter wash,
@@ -168,7 +168,7 @@ tools/ab_shot.sh OUT_DIR main_street "ssr msaa" -- --start-x=70     # paused fra
 ```
 
 Debug game args (after `--`): `--level=ID`, `--deathmatch` (with `--level=ID`), `--autopilot`, `--human`, `--lazy` (never opens the
-umbrella), `--start-x=M`, `--wet=N`, `--fps-log`, `--shots=t1,t2 --shot-dir=DIR`, `--save=ABS_PATH`
+umbrella), `--run` (holds Hurry right down), `--start-x=M`, `--wet=N`, `--fps-log`, `--shots=t1,t2 --shot-dir=DIR`, `--save=ABS_PATH`
 (read and write this save file instead of the player's own), `--auto-continue` (the score screen
 presses Continue), `--trace=PATH` (autopilot writes a JSON-lines run trace), `--resume-checkpoint=N` (start the
 street resumed from its checkpoint N), `--profile=OUT.json [--perf-off=a,b] [--perf-secs=N] [--perf-ab=DIR]`

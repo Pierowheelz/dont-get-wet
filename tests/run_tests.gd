@@ -1165,33 +1165,38 @@ func _test_checkpoint_water() -> void:
 	check(not level.resumed and is_equal_approx(level.player.gun.shots, level.player.gun.capacity()),
 		"starting the street over fills it (%.2f)" % level.player.gun.shots)
 	Game.checkpoint = {}
-## A side-street car on Kiln Street: a walker who runs at the crossing is held at the kerb, standing
-## as if stopped, until the car has gone by, and the wave soaks him as fully as one who walked up.
-## One already past the kerb when it comes walks on.
+## A side-street car on Kiln Street. A walker who eases off before the kerb is held there, standing as
+## if stopped, until the car has gone by, and the wave soaks him as fully as one who walked up. One who
+## runs on is hit. One already past the kerb when it comes walks on.
 func _test_side_street_car() -> void:
 	var cx := -1.0
 	for c in Game.level_data("kiln_street")["crossings"]:
 		if c.get("car", false) and cx < 0.0:
 			cx = float(c["x"])
-	var walked := await _crossing_run(cx, cx - 16.0, 0.0)
-	var ran := await _crossing_run(cx, cx - 16.0, 1.0)
-	check(not ran["overlap"] and ran["max_x"] <= cx - CarHazard.KERB_GAP + 0.01 and ran["held"] > 0,
-		"running at the crossing, he stops at the kerb (%.2f m short) and the car never reaches him" % (cx - ran["max_x"]))
-	check(ran["states"] == [Player.State.STOPPED] and ran["stamina_up"],
-		"held there he stands as if stopped, getting his breath back: states %s" % [ran["states"]])
-	check(ran["splash"] >= walked["splash"] * 0.9 and ran["splash"] >= Tun.f("wet_car_splash") * 0.8,
-		"the wave soaks him as fully as a walker's (ran %.1f, walked %.1f)" % [ran["splash"], walked["splash"]])
-	check(ran["after_x"] > cx + 2.0, "once it has gone by he walks on across")
-	var past := await _crossing_run(cx, cx - CarHazard.KERB_GAP + 0.3, 0.0)
+	var walking := func(_short: float) -> float: return 0.0
+	var walked := await _crossing_run(cx, cx - 16.0, walking)
+	var eased := await _crossing_run(cx, cx - 16.0, func(short: float) -> float: return 1.0 if short > 1.5 else 0.0)
+	check(not eased["overlap"] and eased["max_x"] <= cx - CarHazard.KERB_GAP + 0.01 and eased["held"] > 0,
+		"easing off just before the crossing, he stops at the kerb (%.2f m short) and the car never reaches him" % (cx - eased["max_x"]))
+	check(eased["states"] == [Player.State.STOPPED] and eased["stamina_up"],
+		"held there he stands as if stopped, getting his breath back: states %s" % [eased["states"]])
+	check(eased["splash"] >= walked["splash"] * 0.9 and eased["splash"] >= Tun.f("wet_car_splash") * 0.8,
+		"the wave soaks him as fully as a walker's (eased off %.1f, walked %.1f)" % [eased["splash"], walked["splash"]])
+	check(eased["after_x"] > cx + 2.0, "once it has gone by he walks on across")
+	var past := await _crossing_run(cx, cx - CarHazard.KERB_GAP + 0.3, walking)
 	check(past["held"] == 0 and past["after_x"] > cx + 2.0, "a walker already past the kerb when it comes isn't held")
+	for from: float in [16.0, 9.0]:
+		var ran := await _crossing_run(cx, cx - from, func(_short: float) -> float: return 1.0)
+		check(ran["cause"] == &"car", "running on from %.0f m back, he is hit" % from)
+		check(ran["upright"] < 0.1 and ran["after_x"] < cx + 1.7 - CarHazard.BODY_HALF_W,
+			"... and is left lying on his back, clear of the car's path (heels %.2f m past the kerb)" % (ran["after_x"] - cx))
 
 
-func _crossing_run(cx: float, from: float, hurry: float) -> Dictionary:
+## Walks Kiln Street's crossing at cx, hurrying by `hurry` of how far short of it he is.
+func _crossing_run(cx: float, from: float, hurry: Callable) -> Dictionary:
 	Game.current_level = "kiln_street"
 	Game.debug_start_x = from
 	Game.autopilot = false
-	Inputs.touch_hurry = hurry
-	Inputs._ramped.clear()
 	var lv: Level = load("res://src/level/level.tscn").instantiate()
 	add_child(lv)
 	Game.debug_start_x = -1.0
@@ -1201,7 +1206,9 @@ func _crossing_run(cx: float, from: float, hurry: float) -> Dictionary:
 	var out := {"max_x": -INF, "overlap": false, "held": 0, "states": [], "stamina_up": true}
 	var stamina := -1.0
 	var t := 0.0
-	while t < 20.0 and not (car.state == CarHazard.S.GONE and p.position.x > cx + 2.0):
+	while t < 20.0 and p.state != Player.State.DEFEATED and not (car.state == CarHazard.S.GONE and p.position.x > cx + 2.0):
+		Inputs.touch_hurry = hurry.call(cx - p.position.x)
+		Inputs._ramped.clear()   # the ramp runs on the real clock, which this outpaces
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		p.wet = 0.0
@@ -1218,6 +1225,8 @@ func _crossing_run(cx: float, from: float, hurry: float) -> Dictionary:
 			out["stamina_up"] = out["stamina_up"] and p.stamina >= stamina
 			stamina = p.stamina
 	await get_tree().create_timer(1.0).timeout
+	out["cause"] = p.fail_cause if p.state == Player.State.DEFEATED else &""
+	out["upright"] = p.visual.global_basis.y.y
 	out["splash"] = p.stats["wet_splash"]
 	out["after_x"] = p.position.x
 	Inputs.touch_hurry = 0.0
@@ -3926,8 +3935,6 @@ func _test_achievements_on_street() -> void:
 		await _idle_frames(2)
 		check(a.unlocked == [&"patient"], "drying off half at once unlocks it, after %.0f s in the sun: %s" % [secs, a.unlocked])
 		Game.debug_stop = NAN
-		p.splash_done(Tun.f("wet_car_splash") * 0.5)
-		check(not a.unlocked.has(&"roadkill"), "a splash half caught on the umbrella isn't roadkill")
 		await _drop_street(lv)
 
 		lv = await _street_with({})
@@ -3950,13 +3957,15 @@ func _test_achievements_on_street() -> void:
 			"reaching shelter with the score card at 100%% wet unlocks and announces it: %s" % [_toasts()])
 		await _drop_street(lv)
 
-		var cx := -1.0
-		for c in Game.level_data("kiln_street")["crossings"]:
-			if c.get("car", false) and cx < 0.0:
-				cx = float(c["x"])
-		await _crossing_run(cx, cx - 16.0, 0.0)
-		Game.autopilot = false
-		check(a.unlocked.has(&"roadkill"), "walking into a car's splash with the umbrella shut is roadkill")
+		lv = await _street_with({})
+		lv.player.splash_done(Tun.f("wet_car_splash"))
+		check(not a.unlocked.has(&"roadkill"), "a car's splash alone isn't roadkill")
+		lv.player.run_over(1.0)
+		await _seconds(Level.LIE_S + 0.5)
+		check(a.unlocked.has(&"roadkill") and labels_of(lv.hud._overlay).has("ROADKILL")
+			and preload("res://src/ui/hud.gd").CAR_LINES.any(func(l: String) -> bool: return labels_of(lv.hud._overlay).has(l)),
+			"being hit by a car is, and brings up its own fail card: %s" % [labels_of(lv.hud._overlay) if lv.hud._overlay else []])
+		await _drop_street(lv)
 		var was := a.unlocked.duplicate()
 		Game.load_game()
 		check(a.unlocked.size() == 3 and was.all(func(id: StringName) -> bool: return a.unlocked.has(id)),

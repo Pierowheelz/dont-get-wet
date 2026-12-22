@@ -42,7 +42,7 @@ var _dry_from := 0.0               # his wettest in this spell
 var sheltered := false             # head is under fixed cover (awning/balcony)
 var gutter_on_umbrella := 0.0      # 0..1 how much of a gutter stream the umbrella is catching
 var stats := {"exposure_time": 0.0, "splashes": 0, "puddles": 0, "wet_rain": 0.0, "wet_gutter": 0.0, "wet_splash": 0.0, "wet_wash": 0.0, "wet_rotor": 0.0, "wet_shower": 0.0, "wet_hit": 0.0, "dried": 0.0}
-var fail_cause := &"wet"         # what ended the attempt (HUD.FAIL_TITLES): wet, shot, lost, made
+var fail_cause := &"wet"         # what ended the attempt (HUD.FAIL_TITLES): wet, shot, lost, made, car
 var jet_kick := 0.0                # 0..1: a blocked jet has knocked the canopy aside (WaterJet); decays
 const JET_KICK_S := 0.7            # a full shove takes this long to recover from
 const JET_KICK_TILT := 0.6         # rad the canopy is knocked forward by a full shove
@@ -56,7 +56,14 @@ const AIM_SWING := 0.8              # share of the raise over which the furled u
 const AIM_READY := 0.9             # how far up the furled shaft must be before it fires
 var _hit_cause := &"wet"
 var _hit_t := -INF
-var _wall_x := INF                 # while a side-street car crosses, the kerb he can't walk past (CarHazard.wall_for)
+var _wall_x := INF                 # while a side-street car crosses, the kerb he stops at unless he runs (CarHazard.wall_for)
+const RUNS_OUT := 0.5              # hurrying harder than this he doesn't stop for a car
+const LYING_LEN := 1.75            # m from his heels to his head, flat on his back
+const LYING_Y := 0.12              # his back's depth, which rests on the ground
+const FALL_S := 0.5                # s from the car hitting him to the ground
+const FALL_HOP := 0.35             # m it throws him up on the way
+var _fall_from := Vector3.ZERO     # where the car hit him...
+var _fall_to := Vector3.ZERO       # ...and where his heels come down
 
 var gun: WaterGun
 const Controls := preload("res://src/core/duel_input.gd")
@@ -174,6 +181,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	match state:
 		State.DEFEATED:
+			if fail_cause == &"car":
+				_fall(delta)
+				return
 			_trudge(delta)
 			if duel_slot >= 0:
 				var b := duel_bounds()
@@ -236,6 +246,8 @@ func _physics_process(delta: float) -> void:
 		u = 0.0; aim_in = Game.debug_aim * max_tilt
 	if Game.debug_fire:
 		fire_req = true
+	if Game.debug_run:
+		h = 1.0
 	if _debug_t >= Game.debug_stop:
 		stop_req = true
 
@@ -264,7 +276,9 @@ func _physics_process(delta: float) -> void:
 
 	# --- stop -------------------------------------------------------------------------------
 	_wall_x = INF
-	for c in (level.cars if duel_slot < 0 else []):
+	# A bot always stops for a car.
+	var runs_out := h > RUNS_OUT and not exhausted and stamina > 0.0 and not Game.autopilot
+	for c in (level.cars if duel_slot < 0 and not runs_out else []):
 		if is_instance_valid(c):
 			_wall_x = minf(_wall_x, c.wall_for(position.x))
 	var held := position.x + speed * delta >= _wall_x
@@ -758,6 +772,27 @@ func fail(cause: StringName) -> void:
 		return
 	fail_cause = cause
 	_defeat()
+
+
+## A car has hit him: he is thrown on his back, his heels at `heels` and his head short of them, and
+## stays down.
+func run_over(heels: float) -> void:
+	if not wettable():
+		return
+	_fall_from = position
+	_fall_to = Vector3(heels, maxf(level.ground_y(heels), level.ground_y(heels - LYING_LEN)) + LYING_Y, position.z)
+	fail(&"car")
+	speed = 0.0
+
+
+func _fall(delta: float) -> void:
+	_end_t += delta
+	var k := minf(_end_t / FALL_S, 1.0)
+	position = _fall_from.lerp(_fall_to, k)
+	position.y += FALL_HOP * 4.0 * k * (1.0 - k)
+	visual.rotation.z = PI * 0.5 * k
+	if visual.has_method("set_fallen"):
+		visual.set_fallen(k)
 
 
 func _defeat() -> void:

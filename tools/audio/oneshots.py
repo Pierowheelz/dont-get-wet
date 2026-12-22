@@ -268,6 +268,26 @@ def umbrella_drop(seed=1701):
     return lreverb_mono(x, street_ir_mono(0.6), 0.1)
 
 
+def car_hit(seed=1751):
+    """A body against a car's bonnet, then down on the wet road."""
+    r = rng(seed)
+    x = np.zeros(nsamp(1.4))
+    m = nsamp(0.35)
+    t = tax(m)
+    thump = np.sin(2 * np.pi * (52 * t + 1.1 * (1 - np.exp(-t / 0.03)))) * env_ad(m, 0.002, 0.07)
+    panel = np.zeros(m)
+    imp = np.zeros(m)
+    imp[:40] = r.standard_normal(40)
+    for f, tau, a in ((138, 0.09, 1.0), (214, 0.07, 0.8), (367, 0.045, 0.5), (590, 0.03, 0.3)):
+        panel += a * pk(resonator(imp, f, tau))
+    slap = lp(r.standard_normal(m), 900, 2) * env_ad(m, 0.001, 0.02)
+    add_at(x, 1.0 * pk(thump) + 0.55 * pk(panel) + 0.4 * pk(slap), 0, circular=False)
+    flop = lp(r.standard_normal(m), 180, 2) * env_ad(m, 0.004, 0.06)
+    wet = bp(r.standard_normal(m), 500, 5000, 2) * env_ad(m, 0.003, 0.08)
+    add_at(x, 0.6 * pk(flop) + 0.3 * pk(wet), nsamp(0.5), circular=False)
+    return lreverb_mono(x, street_ir_mono(0.6), 0.1)
+
+
 # --------------------------------------------------------------------------- UI
 
 def ui_move(seed=1801):
@@ -467,6 +487,7 @@ SFX = {
     "umbrella_open": umbrella_open,
     "umbrella_close": umbrella_close,
     "umbrella_drop": umbrella_drop,
+    "car_hit": car_hit,
     "ui_move": ui_move,
     "ui_confirm": ui_confirm,
     "ui_back": ui_back,

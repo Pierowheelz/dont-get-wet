@@ -34,6 +34,7 @@ var debug_wash_always := false      # --wash-always: a train's sheet falls every
 var debug_resume_cp := -1          # --resume-checkpoint=N starts the level resumed from its checkpoint N (testing; --wet= sets the wetness)
 var debug_aim := NAN               # --aim=-1..1 holds the furled umbrella raised and pointed there (testing)
 var debug_fire := false             # --fire: the umbrella's shot held down (testing)
+var debug_run := false              # --run: Hurry held right down (testing)
 var debug_armed := false            # --armed: the umbrella shot works on any street (testing)
 var debug_stop := NAN              # --stop[=S] holds Stop from S seconds in (testing)
 var debug_stamina := NAN           # --stamina=N starts the level with N stamina (testing)
@@ -61,6 +62,7 @@ func _ready() -> void:
 	debug_auto_continue = args.has("--auto-continue")
 	debug_armed = args.has("--armed")
 	debug_fire = args.has("--fire")
+	debug_run = args.has("--run")
 	if args.has("--stop"):
 		debug_stop = 0.0
 	if args.has("--low"):

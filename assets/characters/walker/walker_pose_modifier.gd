@@ -25,6 +25,7 @@ var stride := 1.0      # leg swing amplitude kept (walker.gd shortens the cycle 
 var umbrella_left := false
 var carry := 0.0       # 0..1 the furled umbrella carried at the hip like a rifle, tip forward
 var aim := 0.0         # 0..1 the furled umbrella shouldered and aimed along `tilt` (see _aim_grip)
+var fallen := 0.0      # 0..1 sprawled on his back (walker.gd's caller turns the whole of him over)
 @export var hip_back := 0.0      # rad the pelvis is pitched back (legs counter-rotated: no)
 @export var pelvis_tilt := 0.16   # rad of posterior pelvic tilt (tucks the backside under)
 @export_range(0.0, 1.0) var posture_fix := 0.0   # per-frame torso straightening (0 = trust the clip)
@@ -81,6 +82,11 @@ const AIM_SIGHT := 0.12                         # rad the head comes down to the
 const AIM_POLE := Vector3(-0.2, -1.0, 0.5)      # trigger elbow down and out
 const AIM_POLE_BACK := Vector3(0.2, -1.0, 0.3)
 const AIM_POLE_SUPPORT := Vector3(0.1, -1.0, -0.3)
+
+# Sprawled (`fallen`), rad: arms out from the sides, the far leg's knee drawn up with its foot down.
+const FALLEN_ARMS := 1.15
+const FALLEN_THIGH := 0.75
+const FALLEN_KNEE := 1.35
 
 var grip_r_offset := Transform3D.IDENTITY  # grip frame expressed in RightHand bone space
 var grip_l_offset := Transform3D.IDENTITY  # grip frame expressed in LeftHand bone space
@@ -329,6 +335,12 @@ func _process_modification_with_delta(_delta: float) -> void:
 				lerpf(0.06, STAND_ARM, stand))
 		if stand > 0.0:
 			_set_elbow(skel, "Right", right_axis, lerpf(_elbow_bend(skel, "Right"), STAND_ELBOW, stand))
+
+	if fallen > 0.0:
+		_rot_global(skel, _b["RightUpperArm"], fwd_axis, -FALLEN_ARMS * fallen)
+		_rot_global(skel, _b["LeftUpperArm"], fwd_axis, FALLEN_ARMS * fallen)
+		_rot_global(skel, skel.find_bone("LeftUpperLeg"), right_axis, FALLEN_THIGH * fallen)
+		_rot_global(skel, skel.find_bone("LeftLowerLeg"), right_axis, -FALLEN_KNEE * fallen)
 
 	# --- Fists ---------------------------------------------------------------------------------
 	_curl_hand(skel, "Left", 1.0)
